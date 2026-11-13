@@ -37,4 +37,35 @@ public sealed class EventContractTests
         Assert.That(json.RootElement.GetProperty("payload").GetProperty("file_name").GetString(), Is.EqualTo("frame.fits"));
         Assert.That(json.RootElement.GetProperty("payload").TryGetProperty("observer", out _), Is.False);
     }
+
+    [Test]
+    public void PreparedSimpleSequenceIsPresentButNotRunning()
+    {
+        var status = new SessionSnapshot(1, false, 0, false, false).ToPayload();
+
+        Assert.That(status.HasSession, Is.True);
+        Assert.That(status.Simple, Is.EqualTo(new SequencerStatus(true, false, 1)));
+        Assert.That(status.Advanced.IsPresent, Is.False);
+    }
+
+    [Test]
+    public void SavedAdvancedSequenceWithoutTargetsIsPresent()
+    {
+        var status = new SessionSnapshot(0, false, 0, false, true).ToPayload();
+
+        Assert.That(status.HasSession, Is.True);
+        Assert.That(status.Advanced, Is.EqualTo(new SequencerStatus(true, false, 0)));
+    }
+
+    [Test]
+    public void EmptySequencersProduceNoSession()
+    {
+        var status = new SessionSnapshot(0, false, 0, false, false).ToPayload();
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(status));
+
+        Assert.That(status.HasSession, Is.False);
+        Assert.That(json.RootElement.GetProperty("has_session").GetBoolean(), Is.False);
+        Assert.That(json.RootElement.GetProperty("simple").GetProperty("is_running").GetBoolean(), Is.False);
+        Assert.That(json.RootElement.GetProperty("advanced").GetProperty("target_count").GetInt32(), Is.Zero);
+    }
 }

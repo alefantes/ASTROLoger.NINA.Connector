@@ -8,9 +8,27 @@ This project targets the released N.I.N.A. 3.2 plugin API: `net8.0-windows`, .NE
 
 ## First events
 
+- `session.status`: whether a prepared Simple or Advanced sequence exists, whether each is running, and the number of targets. Sent when the state changes and once per minute while delivery is enabled.
 - `image.saved`: file name, target, camera, image type, filter, exposure duration/start, and exposure number.
 
 N.I.N.A. 3.2 does not expose an image-save-failed event through `IImageSaveMediator`, so this version reports successful saves only.
+
+A Simple sequence is considered prepared when it has at least one target. An Advanced sequence is considered prepared when it has at least one target, has a saved sequence path, or is running. N.I.N.A. 3.2 does not expose unsaved Advanced instructions without targets through the plugin mediator, so that special case cannot be identified before it starts. Both sequencers can be prepared at once; the JSON reports each separately.
+
+For example, a prepared Simple sequence that has not started sends:
+
+```json
+{
+  "event_type": "session.status",
+  "payload": {
+    "has_session": true,
+    "simple": {"is_present": true, "is_running": false, "target_count": 1},
+    "advanced": {"is_present": false, "is_running": false, "target_count": 0}
+  }
+}
+```
+
+The actual request also includes `event_id`, `occurred_at_utc`, and `source`. A receiver can warn about a prepared session whose `is_running` value is `false` and offer to fill it anyway.
 
 Events are disabled by default. The plugin sends no image pixels, full local file paths, observer coordinates, credentials, or raw FITS metadata. The in-memory sender queue retries transient failures up to six times; it is not a durable outbox and queued items are lost if N.I.N.A. exits before delivery.
 
@@ -38,4 +56,4 @@ Close N.I.N.A., then copy `src/ASTROLoger.NINA.Connector/bin/Release/net8.0-wind
 
 ## Test without ASTROLoger
 
-With Python installed, run `python tools/test_receiver.py` from the project folder. The receiver listens only on `127.0.0.1:8000` and prints each received JSON event. In N.I.N.A. > Options > Plugins > ASTROLoger Connector, keep the default base URL and event path and check **Enable ASTROLoger event delivery**. Save one test image in N.I.N.A. (a simulator camera is sufficient). The receiver should print an `image.saved` event with the image file name and available metadata. Press Ctrl+C to stop the receiver. A preview that is not saved does not trigger this event.
+With Python installed, run `python tools/test_receiver.py` from the project folder. The receiver listens only on `127.0.0.1:8000` and prints each received JSON event. In N.I.N.A. > Options > Plugins > ASTROLoger Connector, keep the default base URL and event path and check **Enable ASTROLoger event delivery**. The receiver should print an initial `session.status` event. Add a target to Simple Sequencer or load a saved Advanced sequence to see `is_present` change; start and stop it to see `is_running` change. A saved image also produces `image.saved`. Press Ctrl+C to stop the receiver.

@@ -9,8 +9,9 @@ Continue the independent C# N.I.N.A. 3.2 plugin project in this folder. Do not s
 - Originally based on official `isbeorn/nina.plugin.template` (`master`, inspected 2026-11-13), then retargeted to the N.I.N.A. 3.2 release.
 - Targets .NET 8 / `net8.0-windows` and `NINA.Plugin 3.2.0.9001`; minimum host version is 3.2.0.9001.
 - Exports `IPluginManifest`, exposes profile-scoped settings, and subscribes to NINA `IImageSaveMediator.ImageSaved`. N.I.N.A. 3.2 does not expose `ImageSaveFailed`.
+- Reports `session.status` with prepared/running state for both Simple and Advanced sequencers through `ISequenceMediator`; unsaved Advanced instructions without targets are not visible until the sequence starts.
 - Sends small JSON envelopes through a bounded in-memory channel with transient retry. Delivery is opt-in and disabled by default.
-- Tests cover event URL construction and the JSON contract.
+- Tests cover event URL construction and the JSON and session status contracts.
 - Windows GitHub Actions restores, builds, and tests the solution.
 
 ## Important integration finding

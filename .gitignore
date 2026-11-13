@@ -5,3 +5,5 @@ TestResults/
 .dotnet/
 .nuget/
 .templateengine/
+__pycache__/
+*.pyc

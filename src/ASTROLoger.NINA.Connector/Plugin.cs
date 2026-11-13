@@ -15,16 +15,26 @@ public sealed class Plugin : PluginBase
     [Import]
     public ImageEventCollector ImageEvents { get; set; } = null!;
 
+    [Import]
+    public EventDeliveryService Delivery { get; set; } = null!;
+
+    [Import]
+    public SessionStatusCollector Sessions { get; set; } = null!;
+
     public override Task Initialize()
     {
         Settings.Initialize();
+        Delivery.Initialize();
         ImageEvents.Initialize();
+        Sessions.Initialize();
         return Task.CompletedTask;
     }
 
     public override async Task Teardown()
     {
-        await ImageEvents.DisposeAsync();
+        await Sessions.DisposeAsync();
+        ImageEvents.Dispose();
+        await Delivery.DisposeAsync();
         Settings.Dispose();
     }
 }

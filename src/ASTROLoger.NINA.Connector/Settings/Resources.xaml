@@ -9,7 +9,7 @@
             <TextBlock Margin="0,10,0,3" Text="Events endpoint path" />
             <TextBox Text="{Binding Settings.EventPath, UpdateSourceTrigger=PropertyChanged}" />
             <TextBlock Margin="0,10,0,0" TextWrapping="Wrap"
-                Text="Events are sent only when enabled. The initial ASTROLoger branch does not yet implement the default events endpoint; use a FastAPI route that accepts the documented event envelope." />
+                Text="When enabled, session status is sent as sequences are prepared, started, or stopped. The default ASTROLoger endpoint is not implemented yet; use the local test receiver or a route that accepts the documented JSON envelope." />
         </StackPanel>
     </DataTemplate>
 </ResourceDictionary>
