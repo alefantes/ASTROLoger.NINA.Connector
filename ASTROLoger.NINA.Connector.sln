@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{8A62E968-D135-4CD8-BEB6-A9ACC124F117}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ASTROLoger.NINA.Connector", "src\ASTROLoger.NINA.Connector\ASTROLoger.NINA.Connector.csproj", "{4FF147C0-D9D7-4995-B00F-37C079448DC4}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{887446E0-12E6-4447-ABDA-F65D694AAC5B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ASTROLoger.NINA.Connector.Tests", "tests\ASTROLoger.NINA.Connector.Tests\ASTROLoger.NINA.Connector.Tests.csproj", "{1A376D76-C6E5-481A-B9EF-379246802B0F}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{4FF147C0-D9D7-4995-B00F-37C079448DC4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4FF147C0-D9D7-4995-B00F-37C079448DC4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4FF147C0-D9D7-4995-B00F-37C079448DC4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4FF147C0-D9D7-4995-B00F-37C079448DC4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1A376D76-C6E5-481A-B9EF-379246802B0F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1A376D76-C6E5-481A-B9EF-379246802B0F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1A376D76-C6E5-481A-B9EF-379246802B0F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1A376D76-C6E5-481A-B9EF-379246802B0F}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{4FF147C0-D9D7-4995-B00F-37C079448DC4} = {8A62E968-D135-4CD8-BEB6-A9ACC124F117}
+		{1A376D76-C6E5-481A-B9EF-379246802B0F} = {887446E0-12E6-4447-ABDA-F65D694AAC5B}
+	EndGlobalSection
+EndGlobal

@@ -18,9 +18,3 @@ public sealed record SavedImagePayload(
     [property: JsonPropertyName("exposure_seconds")] double? ExposureSeconds,
     [property: JsonPropertyName("exposure_started_at_utc")] DateTimeOffset? ExposureStartedAtUtc,
     [property: JsonPropertyName("exposure_number")] int? ExposureNumber);
-
-public sealed record ImageFailurePayload(
-    [property: JsonPropertyName("file_name")] string? FileName,
-    [property: JsonPropertyName("failure_stage")] string FailureStage,
-    [property: JsonPropertyName("disk_full")] bool IsDiskFull,
-    [property: JsonPropertyName("exception_type")] string? ExceptionType);

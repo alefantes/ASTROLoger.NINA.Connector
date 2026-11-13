@@ -12,7 +12,7 @@
     <Description>N.I.N.A. image event connector for ASTROLoger</Description>
     <PluginLongDescription>Collects saved image events from N.I.N.A. and posts compact JSON events to a configured FastAPI endpoint.</PluginLongDescription>
     <RepositoryUrl></RepositoryUrl>
-    <MinimumNinaVersion>3.3.0.1060</MinimumNinaVersion>
+    <MinimumNinaVersion>3.2.0.9001</MinimumNinaVersion>
     <PluginLicense>MPL-2.0</PluginLicense>
     <PluginLicenseUrl>https://www.mozilla.org/en-US/MPL/2.0/</PluginLicenseUrl>
   </PropertyGroup>

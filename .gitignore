@@ -2,3 +2,6 @@
 **/obj/
 .vs/
 TestResults/
+.dotnet/
+.nuget/
+.templateengine/

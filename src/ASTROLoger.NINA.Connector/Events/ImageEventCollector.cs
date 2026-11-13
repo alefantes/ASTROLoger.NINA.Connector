@@ -39,7 +39,6 @@ public sealed class ImageEventCollector : IAsyncDisposable
         if (initialized) return;
         shutdown = new CancellationTokenSource();
         images.ImageSaved += OnImageSaved;
-        images.ImageSaveFailed += OnImageSaveFailed;
         sender = SendLoopAsync(shutdown.Token);
         initialized = true;
     }
@@ -59,16 +58,6 @@ public sealed class ImageEventCollector : IAsyncDisposable
             metadata?.Image?.ExposureNumber >= 0 ? metadata.Image.ExposureNumber : null);
 
         Enqueue("image.saved", payload);
-    }
-
-    private Task OnImageSaveFailed(object? sender, ImageSaveFailedEventArgs args)
-    {
-        Enqueue("image.save_failed", new ImageFailurePayload(
-            SafeFileName(args.FilePath),
-            args.FailureStage.ToString(),
-            args.IsDiskFull,
-            args.Exception?.GetType().Name));
-        return Task.CompletedTask;
     }
 
     private void Enqueue(string eventType, object payload)
@@ -132,9 +121,6 @@ public sealed class ImageEventCollector : IAsyncDisposable
     private static string? SafeFileName(Uri? path) =>
         path is null ? null : Path.GetFileName(Uri.UnescapeDataString(path.IsFile ? path.LocalPath : path.AbsolutePath));
 
-    private static string? SafeFileName(string? path) =>
-        string.IsNullOrWhiteSpace(path) ? null : Path.GetFileName(path);
-
     private static string? EmptyToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static double? FiniteOrNull(double? value) => value.HasValue && double.IsFinite(value.Value) ? value : null;
@@ -143,7 +129,6 @@ public sealed class ImageEventCollector : IAsyncDisposable
     {
         if (!initialized) return;
         images.ImageSaved -= OnImageSaved;
-        images.ImageSaveFailed -= OnImageSaveFailed;
         queue.Writer.TryComplete();
         if (shutdown is not null)
         {

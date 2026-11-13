@@ -1,4 +1,0 @@
-<Solution>
-  <Project Path="src/ASTROLoger.NINA.Connector/ASTROLoger.NINA.Connector.csproj" />
-  <Project Path="tests/ASTROLoger.NINA.Connector.Tests/ASTROLoger.NINA.Connector.Tests.csproj" />
-</Solution>
