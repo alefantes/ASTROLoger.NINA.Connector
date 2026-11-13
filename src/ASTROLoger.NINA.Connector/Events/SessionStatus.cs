@@ -10,7 +10,35 @@ public sealed record SequencerStatus(
 public sealed record SessionStatusPayload(
     [property: JsonPropertyName("has_session")] bool HasSession,
     [property: JsonPropertyName("simple")] SequencerStatus Simple,
-    [property: JsonPropertyName("advanced")] SequencerStatus Advanced);
+    [property: JsonPropertyName("advanced")] SequencerStatus Advanced,
+    [property: JsonPropertyName("sessions")] IReadOnlyList<ObjectSessionPayload> Sessions);
+
+public sealed record ExposurePayload(
+    [property: JsonPropertyName("planned_count")] int? PlannedCount,
+    [property: JsonPropertyName("captured_count")] int CapturedCount,
+    [property: JsonPropertyName("exposure_seconds")] double? ExposureSeconds,
+    [property: JsonPropertyName("filter")] string? Filter,
+    [property: JsonPropertyName("gain")] int? Gain,
+    [property: JsonPropertyName("camera_temperature_setpoint_c")] double? CameraTemperatureSetpointC);
+
+public sealed record ObjectSessionPayload(
+    [property: JsonPropertyName("sequence_type")] string SequenceType,
+    [property: JsonPropertyName("is_running")] bool IsRunning,
+    [property: JsonPropertyName("session_name")] string? SessionName,
+    [property: JsonPropertyName("object_name")] string? ObjectName,
+    [property: JsonPropertyName("ra_hours")] double? RaHours,
+    [property: JsonPropertyName("dec_degrees")] double? DecDegrees,
+    [property: JsonPropertyName("latitude_degrees")] double? LatitudeDegrees,
+    [property: JsonPropertyName("longitude_degrees")] double? LongitudeDegrees,
+    [property: JsonPropertyName("elevation_m")] double? ElevationM,
+    [property: JsonPropertyName("ambient_temperature_c")] double? AmbientTemperatureC,
+    [property: JsonPropertyName("humidity_percent")] double? HumidityPercent,
+    [property: JsonPropertyName("optical_train")] string? OpticalTrain,
+    [property: JsonPropertyName("exposures")] IReadOnlyList<ExposurePayload> Exposures,
+    [property: JsonPropertyName("planned_frames")] int? PlannedFrames,
+    [property: JsonPropertyName("captured_frames")] int CapturedFrames,
+    [property: JsonPropertyName("started_at_utc")] DateTimeOffset? StartedAtUtc,
+    [property: JsonPropertyName("ended_at_utc")] DateTimeOffset? EndedAtUtc);
 
 public sealed record SessionSnapshot(
     int SimpleTargetCount,
@@ -19,13 +47,14 @@ public sealed record SessionSnapshot(
     bool AdvancedRunning,
     bool AdvancedHasSavePath)
 {
-    public SessionStatusPayload ToPayload()
+    public SessionStatusPayload ToPayload(IReadOnlyList<ObjectSessionPayload>? sessions = null)
     {
         var simple = new SequencerStatus(SimpleTargetCount > 0 || SimpleRunning, SimpleRunning, SimpleTargetCount);
         var advanced = new SequencerStatus(
             AdvancedTargetCount > 0 || AdvancedRunning || AdvancedHasSavePath,
             AdvancedRunning,
             AdvancedTargetCount);
-        return new SessionStatusPayload(simple.IsPresent || advanced.IsPresent, simple, advanced);
+        return new SessionStatusPayload(simple.IsPresent || advanced.IsPresent, simple, advanced,
+            sessions ?? Array.Empty<ObjectSessionPayload>());
     }
 }

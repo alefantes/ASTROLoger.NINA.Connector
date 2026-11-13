@@ -8,7 +8,7 @@ This project targets the released N.I.N.A. 3.2 plugin API: `net8.0-windows`, .NE
 
 ## First events
 
-- `session.status`: whether a prepared Simple or Advanced sequence exists, whether each is running, and the number of targets. Sent when the state changes and once per minute while delivery is enabled.
+- `session.status`: whether a prepared Simple or Advanced sequence exists, plus a separate `sessions` entry for each object. Sent when the state or reported fields change and once per minute while delivery is enabled.
 - `image.saved`: file name, target, camera, image type, filter, exposure duration/start, and exposure number.
 
 N.I.N.A. 3.2 does not expose an image-save-failed event through `IImageSaveMediator`, so this version reports successful saves only.
@@ -23,14 +23,42 @@ For example, a prepared Simple sequence that has not started sends:
   "payload": {
     "has_session": true,
     "simple": {"is_present": true, "is_running": false, "target_count": 1},
-    "advanced": {"is_present": false, "is_running": false, "target_count": 0}
+    "advanced": {"is_present": false, "is_running": false, "target_count": 0},
+    "sessions": [{
+      "sequence_type": "simple",
+      "is_running": false,
+      "session_name": "M31",
+      "object_name": "M31",
+      "ra_hours": 0.712,
+      "dec_degrees": 41.269,
+      "latitude_degrees": 55.75,
+      "longitude_degrees": 37.62,
+      "elevation_m": 150,
+      "ambient_temperature_c": null,
+      "humidity_percent": null,
+      "optical_train": null,
+      "exposures": [{
+        "planned_count": 20,
+        "captured_count": 0,
+        "exposure_seconds": 60,
+        "filter": "L",
+        "gain": 100,
+        "camera_temperature_setpoint_c": -10
+      }],
+      "planned_frames": 20,
+      "captured_frames": 0,
+      "started_at_utc": null,
+      "ended_at_utc": null
+    }]
   }
 }
 ```
 
-The actual request also includes `event_id`, `occurred_at_utc`, and `source`. A receiver can warn about a prepared session whose `is_running` value is `false` and offer to fill it anyway.
+The numbers above are illustrative. The actual request also includes `event_id`, `occurred_at_utc`, and `source`. A receiver can warn about a prepared session whose `is_running` value is `false` and offer to fill it anyway. With multiple targets, `sessions` has one entry per object. The session name currently equals the object name.
 
-Events are disabled by default. The plugin sends no image pixels, full local file paths, observer coordinates, credentials, or raw FITS metadata. The in-memory sender queue retries transient failures up to six times; it is not a durable outbox and queued items are lost if N.I.N.A. exits before delivery.
+RA is in hours; Dec, latitude, and longitude are in degrees; elevation is in meters. Ambient temperature and humidity are populated only when a weather device is connected and supplies finite readings. `optical_train` remains `null` for now. The camera temperature is the cooling setpoint from the active N.I.N.A. profile, not a measured sensor temperature. Exposure count is read from sequence loops; if an Advanced sequence uses a non-count condition, its `planned_count` and `planned_frames` are `null` because the final count is unknown. `captured_count` and `captured_frames` reflect N.I.N.A.'s exposure counters. Object start and end times are observed by polling sequence state every two seconds; they are `null` until observed and may be up to about two seconds later than the actual transition.
+
+Events are disabled by default. The plugin sends no image pixels, full local file paths, credentials, or raw FITS metadata. The in-memory sender queue retries transient failures up to six times; it is not a durable outbox and queued items are lost if N.I.N.A. exits before delivery.
 
 ## FastAPI contract
 
@@ -56,4 +84,4 @@ Close N.I.N.A., then copy `src/ASTROLoger.NINA.Connector/bin/Release/net8.0-wind
 
 ## Test without ASTROLoger
 
-With Python installed, run `python tools/test_receiver.py` from the project folder. The receiver listens only on `127.0.0.1:8000` and prints each received JSON event. In N.I.N.A. > Options > Plugins > ASTROLoger Connector, keep the default base URL and event path and check **Enable ASTROLoger event delivery**. The receiver should print an initial `session.status` event. Add a target to Simple Sequencer or load a saved Advanced sequence to see `is_present` change; start and stop it to see `is_running` change. A saved image also produces `image.saved`. Press Ctrl+C to stop the receiver.
+With Python installed, run `python tools/test_receiver.py` from the project folder. The receiver listens only on `127.0.0.1:8000` and prints each received JSON event. In N.I.N.A. > Options > Plugins > ASTROLoger Connector, keep the default base URL and event path and check **Enable ASTROLoger event delivery**. The receiver should print an initial `session.status` event. Add two targets to Simple Sequencer or load an Advanced sequence with two targets: `sessions` should contain two entries. Set exposure count, duration, filter, gain, and camera cooling target and check the corresponding fields. Start and stop the sequence to see running state, frame counters, and times change. A saved image also produces `image.saved`. Press Ctrl+C to stop the receiver.
