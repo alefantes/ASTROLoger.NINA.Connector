@@ -1,0 +1,28 @@
+<Project>
+  <PropertyGroup>
+    <PluginId>9b8239e0-1bf0-4865-b3d3-3a84c42b72f6</PluginId>
+    <Version Condition="'$(Version)' == ''">0.1.0.0</Version>
+    <AssemblyVersion>$(Version)</AssemblyVersion>
+    <FileVersion>$(Version)</FileVersion>
+    <Title>ASTROLoger Connector</Title>
+    <AssemblyTitle>$(Title)</AssemblyTitle>
+    <Product>$(Title)</Product>
+    <Company>ASTROLoger</Company>
+    <Authors>ASTROLoger</Authors>
+    <Description>N.I.N.A. image event connector for ASTROLoger</Description>
+    <PluginLongDescription>Collects saved image events from N.I.N.A. and posts compact JSON events to a configured FastAPI endpoint.</PluginLongDescription>
+    <RepositoryUrl></RepositoryUrl>
+    <MinimumNinaVersion>3.3.0.1060</MinimumNinaVersion>
+    <PluginLicense>MPL-2.0</PluginLicense>
+    <PluginLicenseUrl>https://www.mozilla.org/en-US/MPL/2.0/</PluginLicenseUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.InteropServices.GuidAttribute"><_Parameter1>$(PluginId)</_Parameter1></AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.InteropServices.ComVisibleAttribute"><_Parameter1>false</_Parameter1></AssemblyAttribute>
+    <AssemblyMetadata Include="MinimumApplicationVersion" Value="$(MinimumNinaVersion)" />
+    <AssemblyMetadata Include="License" Value="$(PluginLicense)" />
+    <AssemblyMetadata Include="LicenseURL" Value="$(PluginLicenseUrl)" />
+    <AssemblyMetadata Include="Repository" Value="$(RepositoryUrl)" />
+    <AssemblyMetadata Include="LongDescription" Value="$(PluginLongDescription)" />
+  </ItemGroup>
+</Project>

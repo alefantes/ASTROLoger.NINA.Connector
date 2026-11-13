@@ -1,0 +1,15 @@
+<ResourceDictionary x:Class="ASTROLoger.NINA.Connector.Settings.Resources"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DataTemplate x:Key="OptionsTemplate">
+        <StackPanel Margin="10">
+            <CheckBox Content="Enable ASTROLoger event delivery" IsChecked="{Binding Settings.Enabled}" />
+            <TextBlock Margin="0,12,0,3" Text="FastAPI base URL" />
+            <TextBox Text="{Binding Settings.BaseUrl, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Margin="0,10,0,3" Text="Events endpoint path" />
+            <TextBox Text="{Binding Settings.EventPath, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Margin="0,10,0,0" TextWrapping="Wrap"
+                Text="Events are sent only when enabled. The initial ASTROLoger branch does not yet implement the default events endpoint; use a FastAPI route that accepts the documented event envelope." />
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>
