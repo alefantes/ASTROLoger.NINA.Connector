@@ -50,7 +50,7 @@ def session(name, count):
 
 
 def snapshot(state):
-    sessions = [session("LDN 531", 1), session("LDN 533", 2)] if state == "prepared" else []
+    sessions = [session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2)] if state == "prepared" else []
     return {
         "has_session": bool(sessions),
         "simple": {
