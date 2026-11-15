@@ -1,0 +1,188 @@
+using ASTROLoger.NINA.Connector.Settings;
+using System.ComponentModel.Composition;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+
+namespace ASTROLoger.NINA.Connector.Events;
+
+[Export(typeof(SnapshotServer))]
+[PartCreationPolicy(CreationPolicy.Shared)]
+public sealed class SnapshotServer : IAsyncDisposable
+{
+    private const string SessionPath = "/api/v1/session/current";
+    private const string ImagePath = "/api/v1/image/latest";
+    private readonly SnapshotStore store;
+    private TcpListener? listener;
+    private CancellationTokenSource? shutdown;
+    private Task? server;
+
+    [ImportingConstructor]
+    public SnapshotServer(SnapshotStore store) => this.store = store;
+
+    public int? BoundPort => listener is null ? null : ((IPEndPoint)listener.LocalEndpoint).Port;
+
+    public void Initialize(PluginSettings settings)
+    {
+        if (!int.TryParse(settings.PreferredPort, out var preferredPort) || preferredPort is < 1 or > 65535)
+        {
+            settings.SetServerInfo("Server is not running.", "Enter a port from 1 to 65535 and restart N.I.N.A.");
+            return;
+        }
+
+        try
+        {
+            var actualPort = Start(preferredPort);
+            settings.PreferredPort = actualPort.ToString();
+            settings.SetServerInfo(
+                BuildAddresses(actualPort),
+                actualPort == preferredPort
+                    ? $"Listening on port {actualPort}."
+                    : $"Port {preferredPort} was occupied. Listening on free port {actualPort} instead.");
+        }
+        catch (SocketException ex)
+        {
+            Trace.TraceError("ASTROLoger Connector could not start its server: {0}", ex.SocketErrorCode);
+            settings.SetServerInfo("Server is not running.", $"Could not bind a port: {ex.SocketErrorCode}.");
+        }
+    }
+
+    public int Start(int preferredPort)
+    {
+        if (preferredPort is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(preferredPort));
+        if (BoundPort is { } runningPort) return runningPort;
+
+        // Start() both checks and reserves the port, avoiding a check/bind race.
+        for (var offset = 0; offset <= 100 && preferredPort + offset <= 65535; offset++)
+        {
+            if (TryBind(preferredPort + offset, out var bound)) return Run(bound);
+        }
+
+        // Let the operating system choose a free port if the nearby range is full.
+        if (TryBind(0, out var fallback)) return Run(fallback);
+        throw new SocketException((int)SocketError.AddressAlreadyInUse);
+    }
+
+    private static bool TryBind(int port, out TcpListener bound)
+    {
+        bound = Socket.OSSupportsIPv6
+            ? new TcpListener(IPAddress.IPv6Any, port)
+            : new TcpListener(IPAddress.Any, port);
+        if (Socket.OSSupportsIPv6) bound.Server.DualMode = true;
+        bound.Server.ExclusiveAddressUse = true;
+        try
+        {
+            bound.Start();
+            return true;
+        }
+        catch (SocketException ex) when (ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
+        {
+            bound.Stop();
+            return false;
+        }
+    }
+
+    private int Run(TcpListener bound)
+    {
+        listener = bound;
+        shutdown = new CancellationTokenSource();
+        server = ServeAsync(shutdown.Token);
+        return ((IPEndPoint)bound.LocalEndpoint).Port;
+    }
+
+    public static string BuildAddresses(int port)
+    {
+        var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "localhost", "127.0.0.1" };
+        try
+        {
+            foreach (var network in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (network.OperationalStatus != OperationalStatus.Up) continue;
+                foreach (var unicast in network.GetIPProperties().UnicastAddresses)
+                {
+                    var address = unicast.Address;
+                    if (address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address))
+                        hosts.Add(address.ToString());
+                }
+            }
+        }
+        catch (NetworkInformationException) { }
+        return string.Join(Environment.NewLine,
+            hosts.OrderBy(host => host == "localhost" ? 0 : host == "127.0.0.1" ? 1 : 2)
+                 .ThenBy(host => host)
+                 .Select(host => $"http://{host}:{port}{SessionPath}"));
+    }
+
+    private async Task ServeAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                using var client = await listener!.AcceptTcpClientAsync(token);
+                await HandleAsync(client, token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (token.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Trace.TraceError("ASTROLoger Connector server stopped: {0}", ex.GetType().Name);
+        }
+    }
+
+    private async Task HandleAsync(TcpClient client, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            var stream = client.GetStream();
+            using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
+            var requestLine = await reader.ReadLineAsync(timeout.Token);
+            if (requestLine is null) return;
+            for (var lineCount = 0; lineCount < 32; lineCount++)
+            {
+                var line = await reader.ReadLineAsync(timeout.Token);
+                if (line is null) return;
+                if (line.Length == 0) break;
+                if (lineCount == 31) return;
+            }
+
+            var parts = requestLine.Split(' ', 3);
+            var path = parts.Length == 3 && parts[0] == "GET" ? parts[1].Split('?', 2)[0] : "";
+            object? payload = path switch
+            {
+                SessionPath => store.CurrentSession,
+                ImagePath => store.CurrentImage,
+                _ => null,
+            };
+            var status = path != SessionPath && path != ImagePath ? "404 Not Found"
+                : payload is null ? "503 Service Unavailable" : "200 OK";
+            var body = payload is null ? "{\"detail\":\"snapshot_not_ready\"}" : JsonSerializer.Serialize(payload);
+            var bodyBytes = Encoding.UTF8.GetBytes(body);
+            var headers = Encoding.ASCII.GetBytes(
+                $"HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {bodyBytes.Length}\r\nConnection: close\r\n\r\n");
+            await stream.WriteAsync(headers, timeout.Token);
+            await stream.WriteAsync(bodyBytes, timeout.Token);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested) { }
+        catch (IOException) { }
+        catch (SocketException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (shutdown is null) return;
+        await shutdown.CancelAsync();
+        listener?.Stop();
+        if (server is not null) await server;
+        shutdown.Dispose();
+        shutdown = null;
+        listener = null;
+    }
+}

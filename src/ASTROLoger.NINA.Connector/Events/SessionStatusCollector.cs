@@ -1,4 +1,3 @@
-using ASTROLoger.NINA.Connector.Settings;
 using NINA.Core.Enum;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Profile.Interfaces;
@@ -12,7 +11,6 @@ using NINA.Sequencer.SequenceItem.Imaging;
 using NINA.ViewModel.Interfaces;
 using System.ComponentModel.Composition;
 using System.Diagnostics;
-using System.Text.Json;
 using System.Windows;
 
 namespace ASTROLoger.NINA.Connector.Events;
@@ -24,26 +22,22 @@ public sealed class SessionStatusCollector : IAsyncDisposable
     private readonly ISequenceMediator sequences;
     private readonly IProfileService profiles;
     private readonly IWeatherDataMediator weather;
-    private readonly PluginSettings settings;
-    private readonly EventDeliveryService delivery;
+    private readonly SnapshotStore store;
     private readonly Dictionary<IDeepSkyObjectContainer, TargetTiming> timings =
         new(ReferenceEqualityComparer.Instance);
     private CancellationTokenSource? shutdown;
     private Task? monitor;
     private bool subscribed;
     private bool simpleRunning;
-    private string? lastPublishedJson;
-    private DateTimeOffset lastPublishedAt;
 
     [ImportingConstructor]
     public SessionStatusCollector(ISequenceMediator sequences, IProfileService profiles,
-        IWeatherDataMediator weather, PluginSettings settings, EventDeliveryService delivery)
+        IWeatherDataMediator weather, SnapshotStore store)
     {
         this.sequences = sequences;
         this.profiles = profiles;
         this.weather = weather;
-        this.settings = settings;
-        this.delivery = delivery;
+        this.store = store;
     }
 
     public void Initialize()
@@ -86,12 +80,6 @@ public sealed class SessionStatusCollector : IAsyncDisposable
             subscribed = true;
         }
 
-        if (!settings.Enabled)
-        {
-            lastPublishedJson = null;
-            return;
-        }
-
         var simpleTargets = sequences.GetAllTargetsInSimpleSequence();
         var advancedTargets = sequences.GetAllTargetsInAdvancedSequence();
         var simpleIsRunning = simpleRunning || simpleTargets.Any(target => target.Status == SequenceEntityStatus.RUNNING);
@@ -113,12 +101,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
             timings.Remove(target);
 
         var payload = snapshot.ToPayload(sessions);
-        var json = JsonSerializer.Serialize(payload);
-        if (json == lastPublishedJson && now - lastPublishedAt < TimeSpan.FromMinutes(1)) return;
-
-        delivery.Enqueue("session.status", payload);
-        lastPublishedJson = json;
-        lastPublishedAt = now;
+        store.UpdateSession(payload);
     }
 
     private ObjectSessionPayload ReadTarget(IDeepSkyObjectContainer target, string sequenceType, DateTimeOffset now)

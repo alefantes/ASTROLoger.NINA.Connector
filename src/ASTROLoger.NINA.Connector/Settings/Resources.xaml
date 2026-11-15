@@ -3,13 +3,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DataTemplate x:Key="OptionsTemplate">
         <StackPanel Margin="10">
-            <CheckBox Content="Enable ASTROLoger event delivery" IsChecked="{Binding Settings.Enabled}" />
-            <TextBlock Margin="0,12,0,3" Text="FastAPI base URL" />
-            <TextBox Text="{Binding Settings.BaseUrl, UpdateSourceTrigger=PropertyChanged}" />
-            <TextBlock Margin="0,10,0,3" Text="Events endpoint path" />
-            <TextBox Text="{Binding Settings.EventPath, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Margin="0,12,0,3" Text="Preferred port" />
+            <TextBox Text="{Binding Settings.PreferredPort, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Margin="0,10,0,3" Text="Connector addresses (sessions)" />
+            <TextBox Text="{Binding Settings.ActiveAddresses, Mode=OneWay}"
+                     IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto" MinHeight="70" />
+            <TextBlock Margin="0,10,0,0" Text="{Binding Settings.ServerStatus}" TextWrapping="Wrap" />
             <TextBlock Margin="0,10,0,0" TextWrapping="Wrap"
-                Text="When enabled, session status is sent as sequences are prepared, started, or stopped. The default ASTROLoger endpoint is not implemented yet; use the local test receiver or a route that accepts the documented JSON envelope." />
+                Text="The connector listens on localhost and this computer's IP addresses. If the preferred port is busy, another free port is selected and shown above. Restart N.I.N.A. after changing the preferred port. Use /api/v1/image/latest for the latest saved image metadata." />
         </StackPanel>
     </DataTemplate>
 </ResourceDictionary>

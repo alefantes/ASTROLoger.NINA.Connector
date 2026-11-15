@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <PluginId>9b8239e0-1bf0-4865-b3d3-3a84c42b72f6</PluginId>
-    <Version Condition="'$(Version)' == ''">0.3.0.0</Version>
+    <Version Condition="'$(Version)' == ''">0.4.0.0</Version>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
     <Title>ASTROLoger Connector</Title>
@@ -9,8 +9,8 @@
     <Product>$(Title)</Product>
     <Company>ASTROLoger</Company>
     <Authors>ASTROLoger</Authors>
-    <Description>N.I.N.A. session and image event connector for ASTROLoger</Description>
-    <PluginLongDescription>Reports object sessions, exposure plans, sequence status, and saved image events as JSON to a configured endpoint.</PluginLongDescription>
+    <Description>N.I.N.A. session and image snapshot server for ASTROLoger</Description>
+    <PluginLongDescription>Serves object sessions, exposure plans, sequence status, and latest saved image metadata over HTTP for ASTROLoger to request.</PluginLongDescription>
     <RepositoryUrl></RepositoryUrl>
     <MinimumNinaVersion>3.2.0.9001</MinimumNinaVersion>
     <PluginLicense>MPL-2.0</PluginLicense>

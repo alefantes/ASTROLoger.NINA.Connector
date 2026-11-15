@@ -12,6 +12,8 @@ public sealed class PluginSettings : BaseINPC, IDisposable
     private readonly IProfileService profiles;
     private readonly PluginOptionsAccessor options;
     private bool initialized;
+    private string activeAddresses = "Server is not running.";
+    private string serverStatus = "";
 
     [ImportingConstructor]
     public PluginSettings(IProfileService profiles)
@@ -25,34 +27,31 @@ public sealed class PluginSettings : BaseINPC, IDisposable
         if (initialized) return;
         profiles.ProfileChanged += OnProfileChanged;
         initialized = true;
-        RaisePropertyChanged(nameof(Enabled));
-        RaisePropertyChanged(nameof(BaseUrl));
-        RaisePropertyChanged(nameof(EventPath));
+        RaisePropertyChanged(nameof(PreferredPort));
+        RaisePropertyChanged(nameof(ActiveAddresses));
+        RaisePropertyChanged(nameof(ServerStatus));
     }
 
-    public bool Enabled
+    public string PreferredPort
     {
-        get => options.GetValueBoolean(nameof(Enabled), false);
-        set { options.SetValueBoolean(nameof(Enabled), value); RaisePropertyChanged(); }
+        get => options.GetValueString(nameof(PreferredPort), "1889");
+        set { options.SetValueString(nameof(PreferredPort), value?.Trim() ?? string.Empty); RaisePropertyChanged(); }
     }
 
-    public string BaseUrl
-    {
-        get => options.GetValueString(nameof(BaseUrl), "http://127.0.0.1:8000");
-        set { options.SetValueString(nameof(BaseUrl), value?.Trim() ?? string.Empty); RaisePropertyChanged(); }
-    }
+    public string ActiveAddresses => activeAddresses;
+    public string ServerStatus => serverStatus;
 
-    public string EventPath
+    public void SetServerInfo(string addresses, string status)
     {
-        get => options.GetValueString(nameof(EventPath), "/api/v1/plugins/nina/events");
-        set { options.SetValueString(nameof(EventPath), value?.Trim() ?? string.Empty); RaisePropertyChanged(); }
+        activeAddresses = addresses;
+        serverStatus = status;
+        RaisePropertyChanged(nameof(ActiveAddresses));
+        RaisePropertyChanged(nameof(ServerStatus));
     }
 
     private void OnProfileChanged(object? sender, EventArgs args)
     {
-        RaisePropertyChanged(nameof(Enabled));
-        RaisePropertyChanged(nameof(BaseUrl));
-        RaisePropertyChanged(nameof(EventPath));
+        RaisePropertyChanged(nameof(PreferredPort));
     }
 
     public void Dispose()

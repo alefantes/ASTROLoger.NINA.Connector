@@ -1,4 +1,3 @@
-using ASTROLoger.NINA.Connector.Settings;
 using NINA.Core.Model;
 using NINA.Image.ImageData;
 using NINA.WPF.Base.Interfaces.Mediator;
@@ -12,16 +11,14 @@ namespace ASTROLoger.NINA.Connector.Events;
 public sealed class ImageEventCollector : IDisposable
 {
     private readonly IImageSaveMediator images;
-    private readonly PluginSettings settings;
-    private readonly EventDeliveryService delivery;
+    private readonly SnapshotStore store;
     private bool initialized;
 
     [ImportingConstructor]
-    public ImageEventCollector(IImageSaveMediator images, PluginSettings settings, EventDeliveryService delivery)
+    public ImageEventCollector(IImageSaveMediator images, SnapshotStore store)
     {
         this.images = images;
-        this.settings = settings;
-        this.delivery = delivery;
+        this.store = store;
     }
 
     public void Initialize()
@@ -33,7 +30,6 @@ public sealed class ImageEventCollector : IDisposable
 
     private void OnImageSaved(object? sender, ImageSavedEventArgs args)
     {
-        if (!settings.Enabled) return;
         var metadata = args.MetaData;
         var exposureStarted = metadata?.Image?.ExposureStart;
         var payload = new SavedImagePayload(
@@ -46,7 +42,7 @@ public sealed class ImageEventCollector : IDisposable
             exposureStarted is { } start && start != DateTime.MinValue ? new DateTimeOffset(start.ToUniversalTime()) : null,
             metadata?.Image?.ExposureNumber >= 0 ? metadata.Image.ExposureNumber : null);
 
-        delivery.Enqueue("image.saved", payload);
+        store.UpdateImage(payload);
     }
 
     private static string? SafeFileName(Uri? path) =>
