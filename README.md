@@ -4,7 +4,9 @@ This independent N.I.N.A. 3.2 plugin serves the current session snapshot and the
 
 ## HTTP addresses
 
-On startup, the plugin binds an HTTP server on all local network interfaces. The preferred port is `1889`. Binding is the availability check: if the preferred address and port are occupied, the plugin tries the next 100 ports, then lets the operating system assign a free port. It writes the port actually bound back to the N.I.N.A. profile and displays the usable URLs under **Options > Plugins > ASTROLoger Connector**. A change to the preferred port takes effect after restarting N.I.N.A.
+On startup, the plugin binds an HTTP server on all local network interfaces. The preferred port is `1889`. Binding is the availability check: if the preferred address and port are occupied, the plugin tries the next 100 ports, then lets the operating system assign a free port. It writes the port actually bound back to the N.I.N.A. profile and displays the usable URLs under **Options > Plugins > ASTROLoger Connector**. After changing the preferred port, toggle the server off and on or restart N.I.N.A.
+
+The **Enable connector server** checkbox is on by default and saved in the N.I.N.A. profile. Turning it off immediately stops the HTTP listener and frees its port; turning it on starts the server again and checks port availability anew. Session and image snapshots continue to be collected in memory while the server is off.
 
 The settings show both `localhost` / `127.0.0.1` and this computer's active IPv4 addresses. Use a local address when ASTROLoger runs on the same computer; use an IP address when it runs on another computer. Remote access may require allowing N.I.N.A. through the Windows firewall. The server has no authentication, so expose its port only to networks you trust.
 
@@ -38,7 +40,7 @@ python tools/test_connector.py --image
 
 ## Session data
 
-The plugin checks N.I.N.A.'s sequence state every two seconds and keeps the latest snapshot in memory. A prepared Simple or Advanced sequence appears before imaging starts. Each target is a separate item in `sessions`; the JSON includes exposure plans, running state, coordinates, weather when available, and timing observations. See [SESSION_STATUS_PAYLOAD.md](SESSION_STATUS_PAYLOAD.md) for the field contract.
+The plugin checks N.I.N.A.'s sequence state every two seconds and keeps the latest snapshot in memory. A prepared Simple or Advanced sequence appears before imaging starts. Each target is a separate item in `sessions`; the JSON includes exposure plans, running state, coordinates, weather when available, and timing observations. Object coordinates include ASTROLoger-ready `ra` and `dec` strings such as `18 39 36.0` and `-01 31 58.9`, alongside numeric `ra_hours` and `dec_degrees` for existing consumers. Observing-site `latitude_degrees` and `longitude_degrees` remain numeric decimal degrees, matching ASTROLoger's session fields, and are rounded to six decimal places. Each planned exposure includes its N.I.N.A. `image_type`; a zero-second BIAS exposure remains zero. When an exposure uses the camera's default Gain, `gain` comes from the connected camera's reported default or is `null` if unavailable. See [SESSION_STATUS_PAYLOAD.md](SESSION_STATUS_PAYLOAD.md) for the field contract.
 
 An Advanced sequence without targets is detectable when it is running or has a saved sequence path. Unsaved Advanced instructions without targets are not exposed by the N.I.N.A. 3.2 plugin mediator before the sequence starts. The latest image endpoint reports successful saves only; N.I.N.A. 3.2 does not expose an image-save-failed event through `IImageSaveMediator`.
 

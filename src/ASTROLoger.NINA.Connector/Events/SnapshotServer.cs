@@ -17,6 +17,8 @@ public sealed class SnapshotServer : IAsyncDisposable
     private const string SessionPath = "/api/v1/session/current";
     private const string ImagePath = "/api/v1/image/latest";
     private readonly SnapshotStore store;
+    private readonly SemaphoreSlim lifecycle = new(1, 1);
+    private PluginSettings? settings;
     private TcpListener? listener;
     private CancellationTokenSource? shutdown;
     private Task? server;
@@ -28,9 +30,22 @@ public sealed class SnapshotServer : IAsyncDisposable
 
     public void Initialize(PluginSettings settings)
     {
+        if (this.settings is not null) return;
+        this.settings = settings;
+        settings.EnabledChanged += OnEnabledChanged;
+        if (!settings.Enabled)
+        {
+            settings.SetServerInfo("Server is disabled.", "Enable the server to make snapshots available.");
+            return;
+        }
+        StartConfigured(settings);
+    }
+
+    private void StartConfigured(PluginSettings settings)
+    {
         if (!int.TryParse(settings.PreferredPort, out var preferredPort) || preferredPort is < 1 or > 65535)
         {
-            settings.SetServerInfo("Server is not running.", "Enter a port from 1 to 65535 and restart N.I.N.A.");
+            settings.SetServerInfo("Server is not running.", "Enter a port from 1 to 65535, then toggle the server off and on.");
             return;
         }
 
@@ -48,6 +63,32 @@ public sealed class SnapshotServer : IAsyncDisposable
         {
             Trace.TraceError("ASTROLoger Connector could not start its server: {0}", ex.SocketErrorCode);
             settings.SetServerInfo("Server is not running.", $"Could not bind a port: {ex.SocketErrorCode}.");
+        }
+    }
+
+    private async void OnEnabledChanged(object? sender, EventArgs args)
+    {
+        try
+        {
+            await lifecycle.WaitAsync();
+            try
+            {
+                await StopCoreAsync();
+                if (settings is { } current)
+                {
+                    if (current.Enabled) StartConfigured(current);
+                    else current.SetServerInfo("Server is disabled.", "Enable the server to make snapshots available.");
+                }
+            }
+            finally
+            {
+                lifecycle.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("ASTROLoger Connector could not switch its server: {0}", ex.GetType().Name);
+            settings?.SetServerInfo("Server is not running.", "Could not change the server state; try again.");
         }
     }
 
@@ -129,6 +170,7 @@ public sealed class SnapshotServer : IAsyncDisposable
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (ObjectDisposedException) when (token.IsCancellationRequested) { }
+        catch (SocketException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             Trace.TraceError("ASTROLoger Connector server stopped: {0}", ex.GetType().Name);
@@ -175,7 +217,14 @@ public sealed class SnapshotServer : IAsyncDisposable
         catch (SocketException) { }
     }
 
-    public async ValueTask DisposeAsync()
+    public async Task StopAsync()
+    {
+        await lifecycle.WaitAsync();
+        try { await StopCoreAsync(); }
+        finally { lifecycle.Release(); }
+    }
+
+    private async Task StopCoreAsync()
     {
         if (shutdown is null) return;
         await shutdown.CancelAsync();
@@ -184,5 +233,13 @@ public sealed class SnapshotServer : IAsyncDisposable
         shutdown.Dispose();
         shutdown = null;
         listener = null;
+        server = null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (settings is { } current) current.EnabledChanged -= OnEnabledChanged;
+        settings = null;
+        await StopAsync();
     }
 }

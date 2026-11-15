@@ -22,6 +22,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
     private readonly ISequenceMediator sequences;
     private readonly IProfileService profiles;
     private readonly IWeatherDataMediator weather;
+    private readonly ICameraMediator cameraMediator;
     private readonly SnapshotStore store;
     private readonly Dictionary<IDeepSkyObjectContainer, TargetTiming> timings =
         new(ReferenceEqualityComparer.Instance);
@@ -32,11 +33,12 @@ public sealed class SessionStatusCollector : IAsyncDisposable
 
     [ImportingConstructor]
     public SessionStatusCollector(ISequenceMediator sequences, IProfileService profiles,
-        IWeatherDataMediator weather, SnapshotStore store)
+        IWeatherDataMediator weather, ICameraMediator cameraMediator, SnapshotStore store)
     {
         this.sequences = sequences;
         this.profiles = profiles;
         this.weather = weather;
+        this.cameraMediator = cameraMediator;
         this.store = store;
     }
 
@@ -125,7 +127,10 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         var site = profiles.ActiveProfile.AstrometrySettings;
         var camera = profiles.ActiveProfile.CameraSettings;
         var weatherInfo = weather.GetInfo();
-        var exposures = ReadExposures(target, camera.Gain, Finite(camera.Temperature));
+        var cameraInfo = cameraMediator.GetInfo();
+        int? defaultGain = cameraInfo.Connected && cameraInfo.CanSetGain && cameraInfo.DefaultGain >= 0
+            ? cameraInfo.DefaultGain : null;
+        var exposures = ReadExposures(target, defaultGain, Finite(camera.Temperature));
         int? plannedFrames = 0;
         var capturedFrames = 0;
         foreach (var exposure in exposures)
@@ -137,7 +142,8 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         return new ObjectSessionPayload(
             sequenceType, running, name, name,
             Finite(coordinates?.RA), Finite(coordinates?.Dec),
-            Finite(site.Latitude), Finite(site.Longitude), Finite(site.Elevation),
+            CoordinateFormatter.RoundLatitude(site.Latitude),
+            CoordinateFormatter.RoundLongitude(site.Longitude), Finite(site.Elevation),
             weatherInfo?.Connected == true ? Finite(weatherInfo.Temperature) : null,
             weatherInfo?.Connected == true ? Finite(weatherInfo.Humidity) : null,
             null, exposures, plannedFrames, capturedFrames,
@@ -207,7 +213,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
     private static ExposurePayload ToExposure(TakeExposure exposure, int? count,
         string? filter, int? defaultGain, double? temperature) =>
         new(count, Math.Max(0, exposure.ExposureCount), Finite(exposure.ExposureTime),
-            filter, exposure.Gain >= 0 ? exposure.Gain : defaultGain, temperature);
+            filter, exposure.Gain >= 0 ? exposure.Gain : defaultGain, temperature, exposure.ImageType);
 
     private static double? Finite(double? value) =>
         value is { } number && double.IsFinite(number) ? number : null;

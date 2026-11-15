@@ -51,6 +51,16 @@ public sealed class EventContractTests
         Assert.That(imageJson.RootElement.GetProperty("file_name").GetString(), Is.EqualTo("frame.fits"));
         Assert.That((int)(await client.GetAsync($"http://127.0.0.1:{activePort}/wrong")).StatusCode,
             Is.EqualTo(404));
+
+        await server.StopAsync();
+        Assert.That(server.BoundPort, Is.Null);
+        using (var probe = new TcpListener(IPAddress.Any, activePort))
+        {
+            probe.Server.ExclusiveAddressUse = true;
+            probe.Start();
+        }
+        Assert.That(server.Start(activePort), Is.EqualTo(activePort));
+        Assert.That((int)(await client.GetAsync(url)).StatusCode, Is.EqualTo(200));
     }
 
     [Test]
@@ -61,6 +71,39 @@ public sealed class EventContractTests
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(item, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
         Assert.That(json.RootElement.GetProperty("file_name").GetString(), Is.EqualTo("frame.fits"));
         Assert.That(json.RootElement.TryGetProperty("observer", out _), Is.False);
+    }
+
+    [Test]
+    public void ExposurePlanPreservesImageTypeAndZeroSecondBias()
+    {
+        var exposure = new ExposurePayload(20, 0, 0, null, null, null, "BIAS");
+
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(exposure));
+        Assert.That(json.RootElement.GetProperty("image_type").GetString(), Is.EqualTo("BIAS"));
+        Assert.That(json.RootElement.GetProperty("exposure_seconds").GetDouble(), Is.Zero);
+        Assert.That(json.RootElement.GetProperty("gain").ValueKind, Is.EqualTo(JsonValueKind.Null));
+    }
+
+    [Test]
+    public void CoordinatesMatchTheAstrologerSessionFormat()
+    {
+        Assert.That(CoordinateFormatter.FormatRa(18.659999000000003), Is.EqualTo("18 39 36.0"));
+        Assert.That(CoordinateFormatter.FormatDec(-1.533016), Is.EqualTo("-01 31 58.9"));
+        Assert.That(CoordinateFormatter.FormatRa(23.999999999), Is.EqualTo("00 00 00.0"));
+        Assert.That(CoordinateFormatter.FormatDec(-0.5 / 3600), Is.EqualTo("-00 00 00.5"));
+        Assert.That(CoordinateFormatter.FormatRa(null), Is.Null);
+        Assert.That(CoordinateFormatter.FormatDec(double.NaN), Is.Null);
+    }
+
+    [Test]
+    public void ObservingSiteCoordinatesMatchAstrologerDecimalDegrees()
+    {
+        Assert.That(CoordinateFormatter.RoundLatitude(60.123456789), Is.EqualTo(60.123457));
+        Assert.That(CoordinateFormatter.RoundLongitude(30.299722222222226), Is.EqualTo(30.299722));
+        Assert.That(CoordinateFormatter.RoundLatitude(-89.987654321), Is.EqualTo(-89.987654));
+        Assert.That(CoordinateFormatter.RoundLongitude(-180), Is.EqualTo(-180));
+        Assert.That(CoordinateFormatter.RoundLatitude(90.000001), Is.Null);
+        Assert.That(CoordinateFormatter.RoundLongitude(double.PositiveInfinity), Is.Null);
     }
 
     [Test]
@@ -113,6 +156,8 @@ public sealed class EventContractTests
         Assert.That(sessions[0].GetProperty("session_name").GetString(), Is.EqualTo("M31"));
         Assert.That(sessions[1].GetProperty("object_name").GetString(), Is.EqualTo("M42"));
         Assert.That(sessions[0].GetProperty("ra_hours").GetDouble(), Is.EqualTo(0.712));
+        Assert.That(sessions[0].GetProperty("ra").GetString(), Is.EqualTo("00 42 43.2"));
+        Assert.That(sessions[0].GetProperty("dec").GetString(), Is.EqualTo("41 16 08.4"));
         Assert.That(sessions[0].GetProperty("ambient_temperature_c").ValueKind, Is.EqualTo(JsonValueKind.Null));
         Assert.That(sessions[0].GetProperty("optical_train").ValueKind, Is.EqualTo(JsonValueKind.Null));
         Assert.That(sessions[0].GetProperty("exposures")[0].GetProperty("camera_temperature_setpoint_c").GetDouble(), Is.EqualTo(-10));

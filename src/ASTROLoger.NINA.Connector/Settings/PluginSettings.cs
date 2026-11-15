@@ -15,6 +15,8 @@ public sealed class PluginSettings : BaseINPC, IDisposable
     private string activeAddresses = "Server is not running.";
     private string serverStatus = "";
 
+    public event EventHandler? EnabledChanged;
+
     [ImportingConstructor]
     public PluginSettings(IProfileService profiles)
     {
@@ -27,9 +29,22 @@ public sealed class PluginSettings : BaseINPC, IDisposable
         if (initialized) return;
         profiles.ProfileChanged += OnProfileChanged;
         initialized = true;
+        RaisePropertyChanged(nameof(Enabled));
         RaisePropertyChanged(nameof(PreferredPort));
         RaisePropertyChanged(nameof(ActiveAddresses));
         RaisePropertyChanged(nameof(ServerStatus));
+    }
+
+    public bool Enabled
+    {
+        get => options.GetValueBoolean(nameof(Enabled), true);
+        set
+        {
+            if (Enabled == value) return;
+            options.SetValueBoolean(nameof(Enabled), value);
+            RaisePropertyChanged();
+            EnabledChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     public string PreferredPort
@@ -51,7 +66,9 @@ public sealed class PluginSettings : BaseINPC, IDisposable
 
     private void OnProfileChanged(object? sender, EventArgs args)
     {
+        RaisePropertyChanged(nameof(Enabled));
         RaisePropertyChanged(nameof(PreferredPort));
+        EnabledChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public void Dispose()

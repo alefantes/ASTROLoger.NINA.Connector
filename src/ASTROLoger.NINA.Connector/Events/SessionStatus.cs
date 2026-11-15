@@ -19,7 +19,8 @@ public sealed record ExposurePayload(
     [property: JsonPropertyName("exposure_seconds")] double? ExposureSeconds,
     [property: JsonPropertyName("filter")] string? Filter,
     [property: JsonPropertyName("gain")] int? Gain,
-    [property: JsonPropertyName("camera_temperature_setpoint_c")] double? CameraTemperatureSetpointC);
+    [property: JsonPropertyName("camera_temperature_setpoint_c")] double? CameraTemperatureSetpointC,
+    [property: JsonPropertyName("image_type")] string? ImageType = null);
 
 public sealed record ObjectSessionPayload(
     [property: JsonPropertyName("sequence_type")] string SequenceType,
@@ -38,7 +39,14 @@ public sealed record ObjectSessionPayload(
     [property: JsonPropertyName("planned_frames")] int? PlannedFrames,
     [property: JsonPropertyName("captured_frames")] int CapturedFrames,
     [property: JsonPropertyName("started_at_utc")] DateTimeOffset? StartedAtUtc,
-    [property: JsonPropertyName("ended_at_utc")] DateTimeOffset? EndedAtUtc);
+    [property: JsonPropertyName("ended_at_utc")] DateTimeOffset? EndedAtUtc)
+{
+    [JsonPropertyName("ra")]
+    public string? Ra => CoordinateFormatter.FormatRa(RaHours);
+
+    [JsonPropertyName("dec")]
+    public string? Dec => CoordinateFormatter.FormatDec(DecDegrees);
+}
 
 public sealed record SessionSnapshot(
     int SimpleTargetCount,
