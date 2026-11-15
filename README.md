@@ -38,6 +38,22 @@ python tools/test_connector.py http://192.168.1.10:1890/api/v1/session/current
 python tools/test_connector.py --image
 ```
 
+## Simulate the connector on another computer
+
+On a Mac without N.I.N.A., run the standalone Python server from this repository. It uses only the Python standard library, listens on all IPv4 interfaces, and prints `localhost` and available IP URLs. By default it serves the two prepared sessions from the example output (`LDN 531` and `LDN 533`):
+
+```bash
+python3 tools/mock_connector_server.py
+```
+
+To return the empty response (`has_session: false`, `sessions: []`), start it with:
+
+```bash
+python3 tools/mock_connector_server.py --state empty
+```
+
+The preferred port is `1889`; use `--port 1890` to choose another. If the port is occupied, the server selects a free port and prints its actual URL. Test it locally with `python3 tools/test_connector.py`, or point ASTROLoger at the printed IP URL from another computer. The image endpoint returns HTTP 503 because this sample has no saved image.
+
 ## Session data
 
 The plugin checks N.I.N.A.'s sequence state every two seconds and keeps the latest snapshot in memory. A prepared Simple or Advanced sequence appears before imaging starts. Each target is a separate item in `sessions`; the JSON includes exposure plans, running state, coordinates, weather when available, and timing observations. Object coordinates include ASTROLoger-ready `ra` and `dec` strings such as `18 39 36.0` and `-01 31 58.9`, alongside numeric `ra_hours` and `dec_degrees` for existing consumers. Observing-site `latitude_degrees` and `longitude_degrees` remain numeric decimal degrees, matching ASTROLoger's session fields, and are rounded to six decimal places. Each planned exposure includes its N.I.N.A. `image_type`; a zero-second BIAS exposure remains zero. When an exposure uses the camera's default Gain, `gain` comes from the connected camera's reported default or is `null` if unavailable. See [SESSION_STATUS_PAYLOAD.md](SESSION_STATUS_PAYLOAD.md) for the field contract.
