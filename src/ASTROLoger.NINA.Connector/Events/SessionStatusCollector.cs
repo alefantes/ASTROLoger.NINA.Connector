@@ -1,4 +1,5 @@
 using NINA.Core.Enum;
+using NINA.Equipment.Equipment;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Profile.Interfaces;
 using NINA.Sequencer;
@@ -26,6 +27,12 @@ public sealed class SessionStatusCollector : IAsyncDisposable
     private readonly IFilterWheelMediator filterWheelMediator;
     private readonly ITelescopeMediator telescopeMediator;
     private readonly IFocuserMediator focuserMediator;
+    private readonly IRotatorMediator rotatorMediator;
+    private readonly IGuiderMediator guiderMediator;
+    private readonly IDomeMediator domeMediator;
+    private readonly IFlatDeviceMediator flatDeviceMediator;
+    private readonly ISwitchMediator switchMediator;
+    private readonly ISafetyMonitorMediator safetyMonitorMediator;
     private readonly SnapshotStore store;
     private readonly Dictionary<IDeepSkyObjectContainer, TargetTiming> timings =
         new(ReferenceEqualityComparer.Instance);
@@ -38,7 +45,10 @@ public sealed class SessionStatusCollector : IAsyncDisposable
     public SessionStatusCollector(ISequenceMediator sequences, IProfileService profiles,
         IWeatherDataMediator weather, ICameraMediator cameraMediator,
         IFilterWheelMediator filterWheelMediator, ITelescopeMediator telescopeMediator,
-        IFocuserMediator focuserMediator, SnapshotStore store)
+        IFocuserMediator focuserMediator, IRotatorMediator rotatorMediator,
+        IGuiderMediator guiderMediator, IDomeMediator domeMediator,
+        IFlatDeviceMediator flatDeviceMediator, ISwitchMediator switchMediator,
+        ISafetyMonitorMediator safetyMonitorMediator, SnapshotStore store)
     {
         this.sequences = sequences;
         this.profiles = profiles;
@@ -47,6 +57,12 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         this.filterWheelMediator = filterWheelMediator;
         this.telescopeMediator = telescopeMediator;
         this.focuserMediator = focuserMediator;
+        this.rotatorMediator = rotatorMediator;
+        this.guiderMediator = guiderMediator;
+        this.domeMediator = domeMediator;
+        this.flatDeviceMediator = flatDeviceMediator;
+        this.switchMediator = switchMediator;
+        this.safetyMonitorMediator = safetyMonitorMediator;
         this.store = store;
     }
 
@@ -87,38 +103,37 @@ public sealed class SessionStatusCollector : IAsyncDisposable
 
     private void PublishEquipment()
     {
+        var equipment = EquipmentCatalogReader.GetEquipmentVM();
         store.UpdateEquipment(new EquipmentSnapshotPayload(
-            ReadEquipmentDevice("camera", () => cameraMediator.GetInfo().Connected),
-            ReadEquipmentDevice("mount", () => telescopeMediator.GetInfo().Connected),
-            ReadEquipmentDevice("focuser", () => focuserMediator.GetInfo().Connected),
-            ReadFilterWheel()));
+            EquipmentCatalogReader.ReadGroup(equipment, "CameraVM", ReadInfo("camera", cameraMediator.GetInfo)),
+            EquipmentCatalogReader.ReadGroup(equipment, "TelescopeVM", ReadInfo("mount", telescopeMediator.GetInfo)),
+            EquipmentCatalogReader.ReadGroup(equipment, "FocuserVM", ReadInfo("focuser", focuserMediator.GetInfo)),
+            EquipmentCatalogReader.ReadGroup(equipment, "FilterWheelVM", ReadInfo("filter wheel", filterWheelMediator.GetInfo), ReadFilters()),
+            EquipmentCatalogReader.ReadGroup(equipment, "RotatorVM", ReadInfo("rotator", rotatorMediator.GetInfo)),
+            EquipmentCatalogReader.ReadGroup(equipment, "GuiderVM", ReadInfo("guider", guiderMediator.GetInfo)),
+            EquipmentCatalogReader.ReadGroup(equipment, "DomeVM", ReadInfo("dome", domeMediator.GetInfo)),
+            EquipmentCatalogReader.ReadGroup(equipment, "FlatDeviceVM", ReadInfo("flat device", flatDeviceMediator.GetInfo)),
+            EquipmentCatalogReader.ReadGroup(equipment, "WeatherDataVM", ReadInfo("weather", weather.GetInfo)),
+            EquipmentCatalogReader.ReadGroup(equipment, "SwitchVM", ReadInfo("switch", switchMediator.GetInfo)),
+            EquipmentCatalogReader.ReadGroup(equipment, "SafetyMonitorVM", ReadInfo("safety monitor", safetyMonitorMediator.GetInfo))));
     }
 
-    private static EquipmentDevicePayload ReadEquipmentDevice(string equipmentName, Func<bool> readConnected)
+    private static DeviceInfo? ReadInfo(string equipmentName, Func<DeviceInfo> readInfo)
     {
-        try { return new EquipmentDevicePayload(readConnected()); }
+        try { return readInfo(); }
         catch (Exception ex)
         {
             Trace.TraceError("ASTROLoger Connector could not read {0} status: {1}", equipmentName, ex.GetType().Name);
-            return new EquipmentDevicePayload(null);
+            return null;
         }
     }
 
-    private EquipmentDevicePayload ReadFilterWheel()
+    private IReadOnlyList<FilterPayload>? ReadFilters()
     {
-        bool? isConnected;
-        try { isConnected = filterWheelMediator.GetInfo().Connected; }
-        catch (Exception ex)
-        {
-            Trace.TraceError("ASTROLoger Connector could not read filter wheel status: {0}", ex.GetType().Name);
-            isConnected = null;
-        }
-
-        IReadOnlyList<FilterPayload>? filters;
         try
         {
             var configuredFilters = profiles.ActiveProfile?.FilterWheelSettings?.FilterWheelFilters;
-            filters = configuredFilters?
+            return configuredFilters?
                 .Where(filter => filter is not null && !string.IsNullOrWhiteSpace(filter.Name))
                 .OrderBy(filter => filter.Position)
                 .Select(filter => new FilterPayload(filter.Name, filter.Position))
@@ -127,10 +142,8 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         catch (Exception ex)
         {
             Trace.TraceError("ASTROLoger Connector could not read configured filters: {0}", ex.GetType().Name);
-            filters = null;
+            return null;
         }
-
-        return new EquipmentDevicePayload(isConnected, filters);
     }
 
     private void PublishIfChanged()

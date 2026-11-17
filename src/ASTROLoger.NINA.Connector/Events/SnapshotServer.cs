@@ -17,6 +17,7 @@ public sealed class SnapshotServer : IAsyncDisposable
     private const string SessionPath = "/api/v1/session/current";
     private const string ImagePath = "/api/v1/image/latest";
     private const string EquipmentPath = "/api/v1/equipment/current";
+    private const string EquipmentCatalogPath = "/api/v1/equipment";
     private const string FiltersPath = "/api/v1/equipment/filters";
     private const string CameraPath = "/api/v1/equipment/camera";
     private const string MountPath = "/api/v1/equipment/mount";
@@ -207,13 +208,14 @@ public sealed class SnapshotServer : IAsyncDisposable
                 SessionPath => store.CurrentSession,
                 ImagePath => store.CurrentImage,
                 EquipmentPath => store.CurrentEquipment,
+                EquipmentCatalogPath => store.CurrentEquipment,
                 FiltersPath => store.CurrentEquipment?.FilterWheel,
                 CameraPath => store.CurrentEquipment?.Camera,
                 MountPath => store.CurrentEquipment?.Mount,
                 FocuserPath => store.CurrentEquipment?.Focuser,
                 _ => null,
             };
-            var status = path != SessionPath && path != ImagePath && path != EquipmentPath && path != FiltersPath &&
+            var status = path != SessionPath && path != ImagePath && path != EquipmentPath && path != EquipmentCatalogPath && path != FiltersPath &&
                 path != CameraPath && path != MountPath && path != FocuserPath ? "404 Not Found"
                 : payload is null ? "503 Service Unavailable" : "200 OK";
             var body = payload is null ? "{\"detail\":\"snapshot_not_ready\"}" : JsonSerializer.Serialize(payload);

@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 
 SESSION_PATH = "/api/v1/session/current"
 IMAGE_PATH = "/api/v1/image/latest"
+EQUIPMENT_PATH = "/api/v1/equipment"
+EQUIPMENT_CURRENT_PATH = "/api/v1/equipment/current"
 
 
 def session(name, count):
@@ -63,6 +65,35 @@ def snapshot(state):
     }
 
 
+def equipment_snapshot():
+    groups = ("camera", "mount", "focuser", "filter_wheel", "rotator", "guider",
+              "dome", "flat_device", "weather", "switch", "safety_monitor")
+    result = {
+        name: {
+            "is_connected": False,
+            "devices": [],
+            "selected_device_id": None,
+            "connected_device_id": None,
+        }
+        for name in groups
+    }
+    result["camera"]["devices"] = [{
+        "id": "sample-camera",
+        "name": "Sample Camera",
+        "display_name": "Sample Camera",
+        "category": "Simulator",
+        "is_available": True,
+        "is_selected": True,
+        "is_connected": False,
+    }]
+    result["camera"]["selected_device_id"] = "sample-camera"
+    result["filter_wheel"]["filters"] = [
+        {"name": "L", "position": 0},
+        {"name": "R", "position": 1},
+    ]
+    return result
+
+
 def local_ipv4_addresses():
     addresses = set()
 
@@ -102,11 +133,18 @@ def local_ipv4_addresses():
 
 class Handler(BaseHTTPRequestHandler):
     payload = None
+    equipment_payload = None
 
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == SESSION_PATH:
             status, body = 200, self.payload
+        elif path in (EQUIPMENT_PATH, EQUIPMENT_CURRENT_PATH):
+            status, body = 200, self.equipment_payload
+        elif path in ("/api/v1/equipment/camera", "/api/v1/equipment/mount",
+                      "/api/v1/equipment/focuser", "/api/v1/equipment/filters"):
+            group = "filter_wheel" if path.endswith("/filters") else path.rsplit("/", 1)[-1]
+            status, body = 200, self.equipment_payload[group]
         elif path == IMAGE_PATH:
             status, body = 503, {"detail": "snapshot_not_ready"}
         else:
@@ -140,6 +178,7 @@ def main():
         parser.error("порт должен быть от 1 до 65535")
 
     Handler.payload = snapshot(args.state)
+    Handler.equipment_payload = equipment_snapshot()
     server = bind_server(args.port, Handler)
     port = server.server_address[1]
     print(f"Режим: {args.state}. Сервер слушает порт {port}.", flush=True)

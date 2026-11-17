@@ -14,7 +14,8 @@ The settings show both `localhost` / `127.0.0.1` and this computer's active IPv4
 | --- | --- |
 | `GET /api/v1/session/current` | Current `SessionStatusPayload`, including all Simple and Advanced sequence objects. |
 | `GET /api/v1/image/latest` | Metadata of the most recently saved image. |
-| `GET /api/v1/equipment/current` | Current equipment snapshot: camera, mount, focuser, and filter wheel. |
+| `GET /api/v1/equipment` | All equipment choices shown by N.I.N.A., grouped by device type, with selection and connection state. |
+| `GET /api/v1/equipment/current` | Same grouped equipment snapshot. |
 | `GET /api/v1/equipment/filters` | Filter wheel connection state and filters configured in the active N.I.N.A. profile. |
 | `GET /api/v1/equipment/camera` | Camera connection state. |
 | `GET /api/v1/equipment/mount` | Mount connection state. |
@@ -34,7 +35,7 @@ The filter endpoint returns `is_connected` and a `filters` array. Each filter ha
 }
 ```
 
-The `/api/v1/equipment/camera`, `/mount`, `/focuser`, and `/filters` endpoints return the corresponding part of the equipment snapshot for clients that need one device at a time. The full equipment snapshot updates about every two seconds and does not depend on a sequence being available. For the response contract, see [PAYLOAD.md](PAYLOAD.md).
+The `/api/v1/equipment/camera`, `/mount`, `/focuser`, and `/filters` endpoints return the corresponding part of the equipment snapshot for clients that need one device at a time. The full snapshot includes all 11 N.I.N.A. device chooser groups, including devices that are not connected. It updates about every two seconds and does not depend on a sequence being available. For the response contract, see [PAYLOAD.md](PAYLOAD.md).
 
 For example, if the settings show `http://127.0.0.1:1889/api/v1/session/current`, test the server with:
 
@@ -50,11 +51,20 @@ The included test script finds a running local connector on ports 1889–1989:
 python tools/test_connector.py
 ```
 
-For a different port or another computer, pass a URL shown in N.I.N.A. settings. Add `--image` to check the latest saved image metadata:
+Without arguments, the script opens a menu: session, equipment, latest image, all three responses, or exit. After each check, the menu appears again.
+
+For a different port or another computer, pass a URL shown in N.I.N.A. settings. Add `--image` or `--equipment` to check one response directly:
 
 ```powershell
 python tools/test_connector.py http://192.168.1.10:1890/api/v1/session/current
 python tools/test_connector.py --image
+python tools/test_connector.py --equipment
+```
+
+The `--equipment` option prints and validates the response from `GET /api/v1/equipment`. You can also pass its full URL directly:
+
+```powershell
+python tools/test_connector.py http://127.0.0.1:1889/api/v1/equipment
 ```
 
 ## Simulate the connector on another computer
@@ -71,7 +81,7 @@ To return the empty response (`has_session: false`, `sessions: []`), start it wi
 python3 tools/mock_connector_server.py --state empty
 ```
 
-The preferred port is `1889`; use `--port 1890` to choose another. If the port is occupied, the server selects a free port and prints its actual URL. Test it locally with `python3 tools/test_connector.py`, or point ASTROLoger at the printed IP URL from another computer. The image endpoint returns HTTP 503 because this sample has no saved image.
+The preferred port is `1889`; use `--port 1890` to choose another. If the port is occupied, the server selects a free port and prints its actual URL. Test it locally with `python3 tools/test_connector.py`, or point ASTROLoger at the printed IP URL from another computer. The mock equipment endpoint includes one sample camera and empty lists for the other groups. The image endpoint returns HTTP 503 because this sample has no saved image.
 
 ## Session data
 

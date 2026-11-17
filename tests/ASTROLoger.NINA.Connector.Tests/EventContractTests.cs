@@ -1,4 +1,7 @@
 using ASTROLoger.NINA.Connector.Events;
+using NINA.Equipment.Equipment;
+using NINA.Equipment.Interfaces;
+using NINA.Equipment.Interfaces.ViewModel;
 using NUnit.Framework;
 using System.Net;
 using System.Net.Http;
@@ -61,6 +64,101 @@ public sealed class EventContractTests
         }
         Assert.That(server.Start(activePort), Is.EqualTo(activePort));
         Assert.That((int)(await client.GetAsync(url)).StatusCode, Is.EqualTo(200));
+    }
+
+    [Test]
+    public async Task EquipmentEndpointServesCurrentDeviceSnapshot()
+    {
+        using var portReservation = new TcpListener(IPAddress.Loopback, 0);
+        portReservation.Start();
+        var port = ((IPEndPoint)portReservation.LocalEndpoint).Port;
+        portReservation.Stop();
+
+        var store = new SnapshotStore();
+        await using var server = new SnapshotServer(store);
+        var activePort = server.Start(port);
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        var url = $"http://127.0.0.1:{activePort}/api/v1/equipment/current";
+
+        using var unavailable = await client.GetAsync(url);
+        Assert.That(unavailable.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+        Assert.That((int)(await client.GetAsync($"http://127.0.0.1:{activePort}/api/v1/equipment")).StatusCode,
+            Is.EqualTo(503));
+        using var unavailableJson = JsonDocument.Parse(await unavailable.Content.ReadAsStringAsync());
+        Assert.That(unavailableJson.RootElement.GetProperty("detail").GetString(), Is.EqualTo("snapshot_not_ready"));
+
+        store.UpdateEquipment(new EquipmentSnapshotPayload(
+            new EquipmentDevicePayload(true, null,
+                [new EquipmentCatalogDevicePayload("cam-1", "Camera One", "Camera One", "ASCOM", true, true, true),
+                 new EquipmentCatalogDevicePayload("cam-2", "Camera Two", "Camera Two", "ASCOM", true, false, false)],
+                "cam-1", "cam-1"),
+            new EquipmentDevicePayload(false, null,
+                [new EquipmentCatalogDevicePayload("mount-1", "Mount", "Mount", "ASCOM", true, true, false)],
+                "mount-1"),
+            new EquipmentDevicePayload(null),
+            new EquipmentDevicePayload(true, [new FilterPayload("L", 0)]),
+            new EquipmentDevicePayload(false),
+            new EquipmentDevicePayload(false),
+            new EquipmentDevicePayload(false),
+            new EquipmentDevicePayload(false),
+            new EquipmentDevicePayload(false),
+            new EquipmentDevicePayload(false),
+            new EquipmentDevicePayload(false)));
+
+        using var response = await client.GetAsync(url);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var equipment = json.RootElement;
+        Assert.That(equipment.GetProperty("camera").GetProperty("is_connected").GetBoolean(), Is.True);
+        var cameras = equipment.GetProperty("camera").GetProperty("devices");
+        Assert.That(cameras.GetArrayLength(), Is.EqualTo(2));
+        Assert.That(cameras[0].GetProperty("id").GetString(), Is.EqualTo("cam-1"));
+        Assert.That(cameras[0].GetProperty("is_connected").GetBoolean(), Is.True);
+        Assert.That(cameras[1].GetProperty("is_connected").GetBoolean(), Is.False);
+        Assert.That(equipment.GetProperty("camera").GetProperty("selected_device_id").GetString(), Is.EqualTo("cam-1"));
+        Assert.That(equipment.GetProperty("mount").GetProperty("is_connected").GetBoolean(), Is.False);
+        Assert.That(equipment.GetProperty("mount").GetProperty("devices").GetArrayLength(), Is.EqualTo(1));
+        Assert.That(equipment.GetProperty("focuser").GetProperty("is_connected").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        Assert.That(equipment.GetProperty("focuser").GetProperty("devices").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        var wheel = equipment.GetProperty("filter_wheel");
+        Assert.That(wheel.GetProperty("is_connected").GetBoolean(), Is.True);
+        Assert.That(wheel.GetProperty("filters")[0].GetProperty("name").GetString(), Is.EqualTo("L"));
+        Assert.That(wheel.GetProperty("filters")[0].GetProperty("position").GetInt32(), Is.Zero);
+        foreach (var group in new[] { "rotator", "guider", "dome", "flat_device", "weather", "switch", "safety_monitor" })
+            Assert.That(equipment.GetProperty(group).GetProperty("is_connected").GetBoolean(), Is.False);
+
+        using var catalogResponse = await client.GetAsync($"http://127.0.0.1:{activePort}/api/v1/equipment");
+        Assert.That(catalogResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var catalogJson = JsonDocument.Parse(await catalogResponse.Content.ReadAsStringAsync());
+        Assert.That(catalogJson.RootElement.GetProperty("camera").GetProperty("devices").GetArrayLength(), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void EquipmentCatalogIncludesSavedOfflineDeviceAndExcludesEmptyChoice()
+    {
+        var offline = new OfflineDevice("saved-camera", "Saved Camera");
+        var chooser = new TestDeviceChooser(offline, [new DummyDevice("No Device"), offline]);
+        var group = EquipmentCatalogReader.ReadGroup(new TestEquipment(chooser), "CameraVM", null);
+
+        Assert.That(group.Devices, Has.Count.EqualTo(1));
+        Assert.That(group.Devices![0].Id, Is.EqualTo("saved-camera"));
+        Assert.That(group.Devices[0].IsAvailable, Is.False);
+        Assert.That(group.Devices[0].IsSelected, Is.True);
+        Assert.That(group.SelectedDeviceId, Is.EqualTo("saved-camera"));
+        Assert.That(group.IsConnected, Is.Null);
+    }
+
+    private sealed record TestEquipment(IDeviceChooserVM DeviceChooserVM)
+    {
+        public object CameraVM => new { DeviceChooserVM };
+    }
+
+    private sealed class TestDeviceChooser(IDevice selected, IList<IDevice> devices) : IDeviceChooserVM
+    {
+        public IDevice SelectedDevice { get; set; } = selected;
+        public bool SetupDialogOpen => false;
+        public IList<IDevice> Devices { get; } = devices;
+        public Task GetEquipment() => Task.CompletedTask;
     }
 
     [Test]
