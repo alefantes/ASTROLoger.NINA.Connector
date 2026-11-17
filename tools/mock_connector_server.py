@@ -33,9 +33,9 @@ def session(name, count):
             {
                 "planned_count": count,
                 "captured_count": 0,
-                "exposure_seconds": 1,
-                "filter": None,
-                "gain": None,
+                "exposure_seconds": 200,
+                "filter": "Oiii",
+                "gain": 100,
                 "camera_temperature_setpoint_c": 0,
                 "image_type": "LIGHT",
             }
@@ -50,7 +50,7 @@ def session(name, count):
 
 
 def snapshot(state):
-    sessions = [session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2)] if state == "prepared" else []
+    sessions = [session("LDN 531", 100), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2),session("LDN 531", 1), session("LDN 533", 2)] if state == "prepared" else []
     return {
         "has_session": bool(sessions),
         "simple": {
