@@ -23,6 +23,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
     private readonly IProfileService profiles;
     private readonly IWeatherDataMediator weather;
     private readonly ICameraMediator cameraMediator;
+    private readonly IFilterWheelMediator filterWheelMediator;
     private readonly SnapshotStore store;
     private readonly Dictionary<IDeepSkyObjectContainer, TargetTiming> timings =
         new(ReferenceEqualityComparer.Instance);
@@ -33,12 +34,14 @@ public sealed class SessionStatusCollector : IAsyncDisposable
 
     [ImportingConstructor]
     public SessionStatusCollector(ISequenceMediator sequences, IProfileService profiles,
-        IWeatherDataMediator weather, ICameraMediator cameraMediator, SnapshotStore store)
+        IWeatherDataMediator weather, ICameraMediator cameraMediator,
+        IFilterWheelMediator filterWheelMediator, SnapshotStore store)
     {
         this.sequences = sequences;
         this.profiles = profiles;
         this.weather = weather;
         this.cameraMediator = cameraMediator;
+        this.filterWheelMediator = filterWheelMediator;
         this.store = store;
     }
 
@@ -57,9 +60,13 @@ public sealed class SessionStatusCollector : IAsyncDisposable
             {
                 try
                 {
-                    if (sequences.Initialized && Application.Current?.Dispatcher is { } dispatcher)
+                    if (Application.Current?.Dispatcher is { } dispatcher)
                     {
-                        await dispatcher.InvokeAsync(PublishIfChanged).Task;
+                        await dispatcher.InvokeAsync(() =>
+                        {
+                            PublishFilterWheel();
+                            if (sequences.Initialized) PublishIfChanged();
+                        }).Task;
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -71,6 +78,26 @@ public sealed class SessionStatusCollector : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private void PublishFilterWheel()
+    {
+        try
+        {
+            var configuredFilters = profiles.ActiveProfile?.FilterWheelSettings?.FilterWheelFilters;
+            var filters = configuredFilters?
+                .Where(filter => filter is not null && !string.IsNullOrWhiteSpace(filter.Name))
+                .OrderBy(filter => filter.Position)
+                .Select(filter => new FilterPayload(filter.Name, filter.Position))
+                .ToArray() ?? Array.Empty<FilterPayload>();
+
+            var isConnected = filterWheelMediator.GetInfo().Connected;
+            store.UpdateFilterWheel(new FilterWheelPayload(isConnected, filters));
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("ASTROLoger Connector could not read filter wheel status: {0}", ex.GetType().Name);
+        }
     }
 
     private void PublishIfChanged()

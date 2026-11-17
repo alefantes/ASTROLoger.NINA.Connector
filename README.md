@@ -14,8 +14,21 @@ The settings show both `localhost` / `127.0.0.1` and this computer's active IPv4
 | --- | --- |
 | `GET /api/v1/session/current` | Current `SessionStatusPayload`, including all Simple and Advanced sequence objects. |
 | `GET /api/v1/image/latest` | Metadata of the most recently saved image. |
+| `GET /api/v1/equipment/filters` | Filter wheel connection state and filters configured in the active N.I.N.A. profile. |
 
-Both endpoints return HTTP 503 with `snapshot_not_ready` until the corresponding data is available. Unknown paths return HTTP 404. Responses are JSON; no image pixels, full local file paths, credentials, or FITS metadata are served.
+Endpoints return HTTP 503 with `snapshot_not_ready` until the corresponding data is available. Unknown paths return HTTP 404. Responses are JSON; no image pixels, full local file paths, credentials, or FITS metadata are served.
+
+The filter endpoint returns `is_connected` and a `filters` array. Each filter has its configured `name` and `position`; the list comes from the active profile and is available even when no sequence is running. For example:
+
+```json
+{
+  "is_connected": true,
+  "filters": [
+    { "name": "L", "position": 0 },
+    { "name": "R", "position": 1 }
+  ]
+}
+```
 
 For example, if the settings show `http://127.0.0.1:1889/api/v1/session/current`, test the server with:
 
