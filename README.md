@@ -14,7 +14,11 @@ The settings show both `localhost` / `127.0.0.1` and this computer's active IPv4
 | --- | --- |
 | `GET /api/v1/session/current` | Current `SessionStatusPayload`, including all Simple and Advanced sequence objects. |
 | `GET /api/v1/image/latest` | Metadata of the most recently saved image. |
+| `GET /api/v1/equipment/current` | Current equipment snapshot: camera, mount, focuser, and filter wheel. |
 | `GET /api/v1/equipment/filters` | Filter wheel connection state and filters configured in the active N.I.N.A. profile. |
+| `GET /api/v1/equipment/camera` | Camera connection state. |
+| `GET /api/v1/equipment/mount` | Mount connection state. |
+| `GET /api/v1/equipment/focuser` | Focuser connection state. |
 
 Endpoints return HTTP 503 with `snapshot_not_ready` until the corresponding data is available. Unknown paths return HTTP 404. Responses are JSON; no image pixels, full local file paths, credentials, or FITS metadata are served.
 
@@ -29,6 +33,8 @@ The filter endpoint returns `is_connected` and a `filters` array. Each filter ha
   ]
 }
 ```
+
+The `/api/v1/equipment/camera`, `/mount`, `/focuser`, and `/filters` endpoints return the corresponding part of the equipment snapshot for clients that need one device at a time. The full equipment snapshot updates about every two seconds and does not depend on a sequence being available. For the response contract, see [PAYLOAD.md](PAYLOAD.md).
 
 For example, if the settings show `http://127.0.0.1:1889/api/v1/session/current`, test the server with:
 
@@ -69,7 +75,7 @@ The preferred port is `1889`; use `--port 1890` to choose another. If the port i
 
 ## Session data
 
-The plugin checks N.I.N.A.'s sequence state every two seconds and keeps the latest snapshot in memory. A prepared Simple or Advanced sequence appears before imaging starts. Each target is a separate item in `sessions`; the JSON includes exposure plans, running state, coordinates, weather when available, and timing observations. Object coordinates include ASTROLoger-ready `ra` and `dec` strings such as `18 39 36.0` and `-01 31 58.9`, alongside numeric `ra_hours` and `dec_degrees` for existing consumers. Observing-site `latitude_degrees` and `longitude_degrees` remain numeric decimal degrees, matching ASTROLoger's session fields, and are rounded to six decimal places. Each planned exposure includes its N.I.N.A. `image_type`; a zero-second BIAS exposure remains zero. When an exposure uses the camera's default Gain, `gain` comes from the connected camera's reported default or is `null` if unavailable. See [SESSION_STATUS_PAYLOAD.md](SESSION_STATUS_PAYLOAD.md) for the field contract.
+The plugin checks N.I.N.A.'s sequence state every two seconds and keeps the latest snapshot in memory. A prepared Simple or Advanced sequence appears before imaging starts. Each target is a separate item in `sessions`; the JSON includes exposure plans, running state, coordinates, weather when available, and timing observations. Object coordinates include ASTROLoger-ready `ra` and `dec` strings such as `18 39 36.0` and `-01 31 58.9`, alongside numeric `ra_hours` and `dec_degrees` for existing consumers. Observing-site `latitude_degrees` and `longitude_degrees` remain numeric decimal degrees, matching ASTROLoger's session fields, and are rounded to six decimal places. Each planned exposure includes its N.I.N.A. `image_type`; a zero-second BIAS exposure remains zero. When an exposure uses the camera's default Gain, `gain` comes from the connected camera's reported default or is `null` if unavailable. See [PAYLOAD.md](PAYLOAD.md) for the field contract.
 
 An Advanced sequence without targets is detectable when it is running or has a saved sequence path. Unsaved Advanced instructions without targets are not exposed by the N.I.N.A. 3.2 plugin mediator before the sequence starts. The latest image endpoint reports successful saves only; N.I.N.A. 3.2 does not expose an image-save-failed event through `IImageSaveMediator`.
 

@@ -24,6 +24,8 @@ public sealed class SessionStatusCollector : IAsyncDisposable
     private readonly IWeatherDataMediator weather;
     private readonly ICameraMediator cameraMediator;
     private readonly IFilterWheelMediator filterWheelMediator;
+    private readonly ITelescopeMediator telescopeMediator;
+    private readonly IFocuserMediator focuserMediator;
     private readonly SnapshotStore store;
     private readonly Dictionary<IDeepSkyObjectContainer, TargetTiming> timings =
         new(ReferenceEqualityComparer.Instance);
@@ -35,13 +37,16 @@ public sealed class SessionStatusCollector : IAsyncDisposable
     [ImportingConstructor]
     public SessionStatusCollector(ISequenceMediator sequences, IProfileService profiles,
         IWeatherDataMediator weather, ICameraMediator cameraMediator,
-        IFilterWheelMediator filterWheelMediator, SnapshotStore store)
+        IFilterWheelMediator filterWheelMediator, ITelescopeMediator telescopeMediator,
+        IFocuserMediator focuserMediator, SnapshotStore store)
     {
         this.sequences = sequences;
         this.profiles = profiles;
         this.weather = weather;
         this.cameraMediator = cameraMediator;
         this.filterWheelMediator = filterWheelMediator;
+        this.telescopeMediator = telescopeMediator;
+        this.focuserMediator = focuserMediator;
         this.store = store;
     }
 
@@ -64,7 +69,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
                     {
                         await dispatcher.InvokeAsync(() =>
                         {
-                            PublishFilterWheel();
+                            PublishEquipment();
                             if (sequences.Initialized) PublishIfChanged();
                         }).Task;
                     }
@@ -80,24 +85,52 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
-    private void PublishFilterWheel()
+    private void PublishEquipment()
     {
+        store.UpdateEquipment(new EquipmentSnapshotPayload(
+            ReadEquipmentDevice("camera", () => cameraMediator.GetInfo().Connected),
+            ReadEquipmentDevice("mount", () => telescopeMediator.GetInfo().Connected),
+            ReadEquipmentDevice("focuser", () => focuserMediator.GetInfo().Connected),
+            ReadFilterWheel()));
+    }
+
+    private static EquipmentDevicePayload ReadEquipmentDevice(string equipmentName, Func<bool> readConnected)
+    {
+        try { return new EquipmentDevicePayload(readConnected()); }
+        catch (Exception ex)
+        {
+            Trace.TraceError("ASTROLoger Connector could not read {0} status: {1}", equipmentName, ex.GetType().Name);
+            return new EquipmentDevicePayload(null);
+        }
+    }
+
+    private EquipmentDevicePayload ReadFilterWheel()
+    {
+        bool? isConnected;
+        try { isConnected = filterWheelMediator.GetInfo().Connected; }
+        catch (Exception ex)
+        {
+            Trace.TraceError("ASTROLoger Connector could not read filter wheel status: {0}", ex.GetType().Name);
+            isConnected = null;
+        }
+
+        IReadOnlyList<FilterPayload>? filters;
         try
         {
             var configuredFilters = profiles.ActiveProfile?.FilterWheelSettings?.FilterWheelFilters;
-            var filters = configuredFilters?
+            filters = configuredFilters?
                 .Where(filter => filter is not null && !string.IsNullOrWhiteSpace(filter.Name))
                 .OrderBy(filter => filter.Position)
                 .Select(filter => new FilterPayload(filter.Name, filter.Position))
                 .ToArray() ?? Array.Empty<FilterPayload>();
-
-            var isConnected = filterWheelMediator.GetInfo().Connected;
-            store.UpdateFilterWheel(new FilterWheelPayload(isConnected, filters));
         }
         catch (Exception ex)
         {
-            Trace.TraceError("ASTROLoger Connector could not read filter wheel status: {0}", ex.GetType().Name);
+            Trace.TraceError("ASTROLoger Connector could not read configured filters: {0}", ex.GetType().Name);
+            filters = null;
         }
+
+        return new EquipmentDevicePayload(isConnected, filters);
     }
 
     private void PublishIfChanged()

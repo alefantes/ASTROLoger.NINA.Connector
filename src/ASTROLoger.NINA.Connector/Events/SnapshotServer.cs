@@ -16,7 +16,11 @@ public sealed class SnapshotServer : IAsyncDisposable
 {
     private const string SessionPath = "/api/v1/session/current";
     private const string ImagePath = "/api/v1/image/latest";
+    private const string EquipmentPath = "/api/v1/equipment/current";
     private const string FiltersPath = "/api/v1/equipment/filters";
+    private const string CameraPath = "/api/v1/equipment/camera";
+    private const string MountPath = "/api/v1/equipment/mount";
+    private const string FocuserPath = "/api/v1/equipment/focuser";
     private readonly SnapshotStore store;
     private readonly SemaphoreSlim lifecycle = new(1, 1);
     private PluginSettings? settings;
@@ -202,10 +206,15 @@ public sealed class SnapshotServer : IAsyncDisposable
             {
                 SessionPath => store.CurrentSession,
                 ImagePath => store.CurrentImage,
-                FiltersPath => store.CurrentFilterWheel,
+                EquipmentPath => store.CurrentEquipment,
+                FiltersPath => store.CurrentEquipment?.FilterWheel,
+                CameraPath => store.CurrentEquipment?.Camera,
+                MountPath => store.CurrentEquipment?.Mount,
+                FocuserPath => store.CurrentEquipment?.Focuser,
                 _ => null,
             };
-            var status = path != SessionPath && path != ImagePath && path != FiltersPath ? "404 Not Found"
+            var status = path != SessionPath && path != ImagePath && path != EquipmentPath && path != FiltersPath &&
+                path != CameraPath && path != MountPath && path != FocuserPath ? "404 Not Found"
                 : payload is null ? "503 Service Unavailable" : "200 OK";
             var body = payload is null ? "{\"detail\":\"snapshot_not_ready\"}" : JsonSerializer.Serialize(payload);
             var bodyBytes = Encoding.UTF8.GetBytes(body);

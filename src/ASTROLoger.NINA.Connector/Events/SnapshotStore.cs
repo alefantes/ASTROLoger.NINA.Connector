@@ -9,13 +9,13 @@ public sealed class SnapshotStore
 {
     private SessionStatusPayload? latestSession;
     private SavedImagePayload? latestImage;
-    private FilterWheelPayload? latestFilterWheel;
+    private EquipmentSnapshotPayload? latestEquipment;
 
     public SessionStatusPayload? CurrentSession => Volatile.Read(ref latestSession);
     public SavedImagePayload? CurrentImage => Volatile.Read(ref latestImage);
-    public FilterWheelPayload? CurrentFilterWheel => Volatile.Read(ref latestFilterWheel);
+    public EquipmentSnapshotPayload? CurrentEquipment => Volatile.Read(ref latestEquipment);
 
     public void UpdateSession(SessionStatusPayload payload) => Volatile.Write(ref latestSession, payload);
     public void UpdateImage(SavedImagePayload payload) => Volatile.Write(ref latestImage, payload);
-    public void UpdateFilterWheel(FilterWheelPayload payload) => Volatile.Write(ref latestFilterWheel, payload);
+    public void UpdateEquipment(EquipmentSnapshotPayload payload) => Volatile.Write(ref latestEquipment, payload);
 }
