@@ -7,6 +7,9 @@ import json
 import re
 import socket
 import subprocess
+import sys
+import threading
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
@@ -15,6 +18,13 @@ SESSION_PATH = "/api/v1/session/current"
 IMAGE_PATH = "/api/v1/image/latest"
 EQUIPMENT_PATH = "/api/v1/equipment"
 EQUIPMENT_CURRENT_PATH = "/api/v1/equipment/current"
+EQUIPMENT_FILE = Path(__file__).with_name("mock_equipment.json")
+NOT_READY = {"detail": "snapshot_not_ready"}
+MODE_PATHS = {
+    "sessions": SESSION_PATH,
+    "equipment": EQUIPMENT_PATH,
+    "current": EQUIPMENT_CURRENT_PATH,
+}
 
 
 def session(name, count):
@@ -66,32 +76,25 @@ def snapshot(state):
 
 
 def equipment_snapshot():
-    groups = ("camera", "mount", "focuser", "filter_wheel", "rotator", "guider",
-              "dome", "flat_device", "weather", "switch", "safety_monitor")
-    result = {
-        name: {
-            "is_connected": False,
-            "devices": [],
-            "selected_device_id": None,
-            "connected_device_id": None,
+    with EQUIPMENT_FILE.open(encoding="utf-8-sig") as source:
+        return json.load(source)
+
+
+def current_equipment_snapshot(equipment):
+    """Keep selected or connected choices without changing recorded status flags."""
+    current = {}
+    for name, group in equipment.items():
+        selected = group.get("selected_device_id")
+        connected = group.get("connected_device_id")
+        current[name] = {
+            **group,
+            "devices": [
+                device for device in group.get("devices") or []
+                if device.get("is_selected") or device.get("is_connected")
+                or (device.get("id") is not None and device.get("id") in (selected, connected))
+            ],
         }
-        for name in groups
-    }
-    result["camera"]["devices"] = [{
-        "id": "sample-camera",
-        "name": "Sample Camera",
-        "display_name": "Sample Camera",
-        "category": "Simulator",
-        "is_available": True,
-        "is_selected": True,
-        "is_connected": False,
-    }]
-    result["camera"]["selected_device_id"] = "sample-camera"
-    result["filter_wheel"]["filters"] = [
-        {"name": "L", "position": 0},
-        {"name": "R", "position": 1},
-    ]
-    return result
+    return current
 
 
 def local_ipv4_addresses():
@@ -134,21 +137,35 @@ def local_ipv4_addresses():
 class Handler(BaseHTTPRequestHandler):
     payload = None
     equipment_payload = None
+    current_payload = None
+    mode = "sessions"
+
+    def log_message(self, _format, *_args):
+        pass
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        mode = self.mode
         if path == SESSION_PATH:
-            status, body = 200, self.payload
+            status, body = (200, self.payload) if mode == "sessions" else (503, NOT_READY)
         elif path in (EQUIPMENT_PATH, EQUIPMENT_CURRENT_PATH):
-            status, body = 200, self.equipment_payload
+            if mode == "sessions":
+                status, body = 503, NOT_READY
+            else:
+                status = 200
+                body = self.equipment_payload if mode == "equipment" else self.current_payload
         elif path in ("/api/v1/equipment/camera", "/api/v1/equipment/mount",
                       "/api/v1/equipment/focuser", "/api/v1/equipment/filters"):
-            group = "filter_wheel" if path.endswith("/filters") else path.rsplit("/", 1)[-1]
-            status, body = 200, self.equipment_payload[group]
+            if mode == "sessions":
+                status, body = 503, NOT_READY
+            else:
+                group = "filter_wheel" if path.endswith("/filters") else path.rsplit("/", 1)[-1]
+                equipment = self.equipment_payload if mode == "equipment" else self.current_payload
+                status, body = 200, equipment[group]
         elif path == IMAGE_PATH:
-            status, body = 503, {"detail": "snapshot_not_ready"}
+            status, body = 503, NOT_READY
         else:
-            status, body = 404, {"detail": "snapshot_not_ready"}
+            status, body = 404, NOT_READY
 
         encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         self.send_response(status)
@@ -168,25 +185,68 @@ def bind_server(preferred_port, handler):
     return ThreadingHTTPServer(("0.0.0.0", 0), handler)
 
 
+def choose_mode():
+    choices = {"1": "sessions", "2": "equipment", "3": "current"}
+    while True:
+        print("\nMock Connector")
+        print("1 - Sessions")
+        print("2 - Equipment")
+        print("3 - Current")
+        print("0 - Exit")
+        try:
+            choice = input("Select mode: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return None
+        if choice == "0":
+            return None
+        if choice in choices:
+            return choices[choice]
+        print("Select 0, 1, 2, or 3.")
+
+
+def show_mode(mode, port, hosts):
+    print(f"Mode: {mode.title()}. Listening on port {port}.", flush=True)
+    for host in hosts:
+        print(f"http://{host}:{port}{MODE_PATHS[mode]}", flush=True)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Имитировать HTTP-ответ ASTROLoger Connector без N.I.N.A.")
+    parser = argparse.ArgumentParser(description="Simulate ASTROLoger Connector without N.I.N.A.")
     parser.add_argument("--state", choices=("prepared", "empty"), default="prepared",
-                        help="prepared: две сессии; empty: сессий нет (по умолчанию: prepared)")
-    parser.add_argument("--port", type=int, default=1889, help="предпочтительный порт (по умолчанию: 1889)")
+                        help="Session state: prepared or empty (default: prepared)")
+    parser.add_argument("--port", type=int, default=1889, help="Preferred port (default: 1889)")
+    mode_option = parser.add_mutually_exclusive_group()
+    mode_option.add_argument("--mode", choices=MODE_PATHS, help="Run one mode without the menu")
+    mode_option.add_argument("--menu", action="store_true", help="Show the menu even when input is redirected")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
-        parser.error("порт должен быть от 1 до 65535")
+        parser.error("port must be between 1 and 65535")
 
+    interactive = args.menu or (args.mode is None and sys.stdin.isatty())
+    mode = choose_mode() if interactive else args.mode or "sessions"
+    if mode is None:
+        return
     Handler.payload = snapshot(args.state)
     Handler.equipment_payload = equipment_snapshot()
+    Handler.current_payload = current_equipment_snapshot(Handler.equipment_payload)
+    Handler.mode = mode
     server = bind_server(args.port, Handler)
     port = server.server_address[1]
-    print(f"Режим: {args.state}. Сервер слушает порт {port}.", flush=True)
-    for host in ("localhost", "127.0.0.1", *local_ipv4_addresses()):
-        print(f"http://{host}:{port}{SESSION_PATH}", flush=True)
-    print("Остановить: Ctrl+C", flush=True)
+    hosts = ("localhost", "127.0.0.1", *local_ipv4_addresses())
+    show_mode(mode, port, hosts)
     try:
-        server.serve_forever()
+        if interactive:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            while (mode := choose_mode()) is not None:
+                Handler.mode = mode
+                show_mode(mode, port, hosts)
+            server.shutdown()
+            worker.join()
+        else:
+            print("Stop: Ctrl+C", flush=True)
+            server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:

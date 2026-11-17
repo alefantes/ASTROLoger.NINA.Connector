@@ -69,19 +69,21 @@ python tools/test_connector.py http://127.0.0.1:1889/api/v1/equipment
 
 ## Simulate the connector on another computer
 
-On a Mac without N.I.N.A., run the standalone Python server from this repository. It uses only the Python standard library, listens on all IPv4 interfaces, and prints `localhost` and available IP URLs. By default it serves the two prepared sessions from the example output (`LDN 531` and `LDN 533`):
+On a Mac without N.I.N.A., run the standalone Python server from this repository. It uses only the Python standard library and listens on all IPv4 interfaces. In a terminal, it opens an English menu with **Sessions**, **Equipment**, and **Current**. Select a mode to start the server; select another mode to switch its responses without restarting it. The server prints the URL for the selected mode:
 
 ```bash
 python3 tools/mock_connector_server.py
 ```
 
-To return the empty response (`has_session: false`, `sessions: []`), start it with:
+**Sessions** serves the existing prepared session example (`LDN 531` and `LDN 533`). To return the empty response (`has_session: false`, `sessions: []`), start it with:
 
 ```bash
 python3 tools/mock_connector_server.py --state empty
 ```
 
-The preferred port is `1889`; use `--port 1890` to choose another. If the port is occupied, the server selects a free port and prints its actual URL. Test it locally with `python3 tools/test_connector.py`, or point ASTROLoger at the printed IP URL from another computer. The mock equipment endpoint includes one sample camera and empty lists for the other groups. The image endpoint returns HTTP 503 because this sample has no saved image.
+**Equipment** serves the complete [mock_equipment.json](tools/mock_equipment.json) supplied from N.I.N.A.: 74 devices in 11 groups. **Current** serves the same groups with only selected or connected devices in each list; it preserves all recorded connection flags. Equipment responses are available at both `/api/v1/equipment` and `/api/v1/equipment/current`. Endpoints outside the selected mode return HTTP 503. The image endpoint always returns HTTP 503 because this sample has no saved image.
+
+The preferred port is `1889`; use `--port 1890` to choose another. If the port is occupied, the server selects a free port and prints its actual URL. For noninteractive use, pass `--mode sessions`, `--mode equipment`, or `--mode current`. Without a terminal, the default remains `sessions`. Pass `--menu` to force the menu when input is redirected.
 
 ## Session data
 

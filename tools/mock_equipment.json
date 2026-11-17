@@ -1,0 +1,763 @@
+{
+  "camera": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "HocusFocus_SimulatorCamera",
+        "name": "Hocus Focus Simulator",
+        "display_name": "Hocus Focus Simulator",
+        "category": "Hocus Focus",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.ASICamera2.Camera",
+        "name": "ASI Camera (1) (ASCOM)",
+        "display_name": "ASI Camera (1) (ASCOM)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.ASICamera2_2.Camera",
+        "name": "ASI Camera (2) (ASCOM)",
+        "display_name": "ASI Camera (2) (ASCOM)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.CAM500.Camera",
+        "name": "CAM500 (ASCOM)",
+        "display_name": "CAM500 (ASCOM)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.Simulator.Camera",
+        "name": "Camera V3 simulator (ASCOM)",
+        "display_name": "Camera V3 simulator (ASCOM)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.ToupTek.Camera",
+        "name": "ASCOM ToupTek Camera (ASCOM)",
+        "display_name": "ASCOM ToupTek Camera (ASCOM)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "CCDSimulator.Camera",
+        "name": "Simulator (ASCOM)",
+        "display_name": "Simulator (ASCOM)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "Nikon",
+        "name": "Nikon",
+        "display_name": "Nikon",
+        "category": "Nikon",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "209D6981-1E09-438C-A1B6-7452F5C34A59",
+        "name": "N.I.N.A. File Camera",
+        "display_name": "N.I.N.A. File Camera",
+        "category": "N.I.N.A.",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "4C0BBF74-0D95-41F6-AAD8-D6D58668CF2C",
+        "name": "N.I.N.A. Simulator Camera",
+        "display_name": "N.I.N.A. Simulator Camera",
+        "category": "N.I.N.A.",
+        "is_available": true,
+        "is_selected": true,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": "4C0BBF74-0D95-41F6-AAD8-D6D58668CF2C",
+    "connected_device_id": null
+  },
+  "mount": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "ASCOM.ASIMount.Telescope",
+        "name": "ASI Mount",
+        "display_name": "ASI Mount",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.ASIST4.Telescope",
+        "name": "ASI ST4 Telescope Driver",
+        "display_name": "ASI ST4 Telescope Driver",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.DeviceHub.Telescope",
+        "name": "Device Hub Telescope",
+        "display_name": "Device Hub Telescope",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.OnStep.Telescope",
+        "name": "OnStep Telescope",
+        "display_name": "OnStep Telescope",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.Simulator.Telescope",
+        "name": "Telescope Simulator for .NET",
+        "display_name": "Telescope Simulator for .NET",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.ToupTek.ST4",
+        "name": "ASCOM ToupTek ST4",
+        "display_name": "ASCOM ToupTek ST4",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.USBST4.Telescope",
+        "name": "ZWO USBST4",
+        "display_name": "ZWO USBST4",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "EQMOD.Telescope",
+        "name": "EQMOD ASCOM HEQ5/6",
+        "display_name": "EQMOD ASCOM HEQ5/6",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "EQMOD_2.Telescope",
+        "name": "EQMOD_2 ASCOM HEQ5/6",
+        "display_name": "EQMOD_2 ASCOM HEQ5/6",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "EQMOD_SIM.Telescope",
+        "name": "EQMOD ASCOM Simulator",
+        "display_name": "EQMOD ASCOM Simulator",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ScopeSim.Telescope",
+        "name": "Simulator",
+        "display_name": "Simulator",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": true,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": "ScopeSim.Telescope",
+    "connected_device_id": null
+  },
+  "focuser": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "ASCOM.DeviceHub.Focuser",
+        "name": "Device Hub Focuser",
+        "display_name": "Device Hub Focuser",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.EAF.Focuser",
+        "name": "ZWO Focuser (1)",
+        "display_name": "ZWO Focuser (1)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.EAF_2.Focuser",
+        "name": "ZWO Focuser (2)",
+        "display_name": "ZWO Focuser (2)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.OnStep.Focuser",
+        "name": "OnStep Focuser",
+        "display_name": "OnStep Focuser",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.Simulator.Focuser",
+        "name": "ASCOM Simulator Focuser Driver",
+        "display_name": "ASCOM Simulator Focuser Driver",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.ToupTek.AAF",
+        "name": "ASCOM ToupTek AAF",
+        "display_name": "ASCOM ToupTek AAF",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "FocusSim.Focuser",
+        "name": "Simulator",
+        "display_name": "Simulator",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": true,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": "FocusSim.Focuser",
+    "connected_device_id": null
+  },
+  "filter_wheel": {
+    "is_connected": false,
+    "filters": [
+      {
+        "name": "Filter 0",
+        "position": 0
+      },
+      {
+        "name": "Filter 1",
+        "position": 1
+      },
+      {
+        "name": "Filter 2",
+        "position": 2
+      },
+      {
+        "name": "Filter 3",
+        "position": 3
+      }
+    ],
+    "devices": [
+      {
+        "id": "Networked Filter Wheel",
+        "name": "Networked Filter Wheel",
+        "display_name": "Networked Filter Wheel",
+        "category": "Advanced API",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.EFW2.FilterWheel",
+        "name": "ZWO FilterWheel (1)",
+        "display_name": "ZWO FilterWheel (1)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.EFW2_2.FilterWheel",
+        "name": "ZWO FilterWheel (2)",
+        "display_name": "ZWO FilterWheel (2)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.Simulator.FilterWheel",
+        "name": "Filter Wheel Simulator [.Net]",
+        "display_name": "Filter Wheel Simulator [.Net]",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.ToupTek.FilterWheel",
+        "name": "ASCOM ToupTek FilterWheel",
+        "display_name": "ASCOM ToupTek FilterWheel",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "FilterWheelSim.FilterWheel",
+        "name": "Simulator",
+        "display_name": "Simulator",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": true,
+        "is_connected": false
+      },
+      {
+        "id": "Manual Filter Wheel",
+        "name": "Manual Filter Wheel",
+        "display_name": "Manual filter wheel",
+        "category": "N.I.N.A.",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": "FilterWheelSim.FilterWheel",
+    "connected_device_id": null
+  },
+  "rotator": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "Networked Rotator",
+        "name": "Networked Rotator",
+        "display_name": "Networked Rotator",
+        "category": "Advanced API",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.ASICAA.Rotator",
+        "name": "ZWO CAA",
+        "display_name": "ZWO CAA",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": true,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.OnStep.Rotator",
+        "name": "OnStep Rotator",
+        "display_name": "OnStep Rotator",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.Simulator.Rotator",
+        "name": "Rotator Simulator .NET",
+        "display_name": "Rotator Simulator .NET",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "Manual Rotator",
+        "name": "Manual Rotator",
+        "display_name": "Manual rotator",
+        "category": "N.I.N.A.",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": "ASCOM.ASICAA.Rotator",
+    "connected_device_id": null
+  },
+  "guider": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "PHD2",
+        "name": "PHD2 (OFFLINE)",
+        "display_name": "PHD2 (OFFLINE)",
+        "category": "OFFLINE",
+        "is_available": false,
+        "is_selected": true,
+        "is_connected": false
+      },
+      {
+        "id": "No_Guider",
+        "name": "No_Guider",
+        "display_name": "No guider",
+        "category": "Guiders",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "PHD2_Single",
+        "name": "PHD2",
+        "display_name": "PHD2",
+        "category": "Guiders",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "Direct_Guider",
+        "name": "Mount Dither",
+        "display_name": "Mount Dither",
+        "category": "Guiders",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "MetaGuide",
+        "name": "MetaGuide",
+        "display_name": "MetaGuide",
+        "category": "Guiders",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "SkyGuard_Guider",
+        "name": "SkyGuard",
+        "display_name": "SkyGuard",
+        "category": "Guiders",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "Lacerta_MGEN_Superguider",
+        "name": "Lacerta MGEN Superguider",
+        "display_name": "Lacerta MGEN Superguider",
+        "category": "Lacerta",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "Lacerta_MGEN-3_Autoguider",
+        "name": "Lacerta MGEN-3 Autoguider",
+        "display_name": "Lacerta MGEN-3 Autoguider",
+        "category": "Lacerta",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": "PHD2",
+    "connected_device_id": null
+  },
+  "dome": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "ASCOM.DeviceHub.Dome",
+        "name": "Device Hub Dome",
+        "display_name": "Device Hub Dome",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.Simulator.Dome",
+        "name": "Dome Simulator .NET",
+        "display_name": "Dome Simulator .NET",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "DomeSim.Dome",
+        "name": "Simulator",
+        "display_name": "Simulator",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": null,
+    "connected_device_id": null
+  },
+  "flat_device": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "ASCOM.Simulator.CoverCalibrator",
+        "name": "ASCOM CoverCalibrator Simulator",
+        "display_name": "ASCOM CoverCalibrator Simulator",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "AFE4C45C-47DB-471B-B570-9044FF6F6374",
+        "name": "AllPro Spike-a-Flat Panel",
+        "display_name": "AllPro Spike-a-Flat Panel",
+        "category": "AllPro Software",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "flip_flat_simulator",
+        "name": "Flip-Flat Simulator",
+        "display_name": "Flip-Flat Simulator",
+        "category": "Alnitak Astrosystems",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "817b60ab-6775-41bd-97b5-3857cc676e51",
+        "name": "Alnitak Flat Panel",
+        "display_name": "Alnitak Flat Panel",
+        "category": "Alnitak Astrosystems",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "6874803D-66FC-471D-9916-8D09A2A2DCD2",
+        "name": "Geoptik Flat Field Controller",
+        "display_name": "Geoptik Flat Field Controller",
+        "category": "Geoptik",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "bc0c02ef-83f7-67f7-f05e-fd97a80f1b3e",
+        "name": "Artesky Flat Box",
+        "display_name": "Artesky Flat Box",
+        "category": "Artesky",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "b4aee7ad-effe-4cf8-b02b-fd94f2780974",
+        "name": "Pegasus Flat Master",
+        "display_name": "FlatMaster",
+        "category": "Pegasus Astro",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": null,
+    "connected_device_id": null
+  },
+  "weather": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "ASCOM.NANO.ObservingConditions",
+        "name": "NANO ObsCon Driver",
+        "display_name": "NANO ObsCon Driver",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.OCH.ObservingConditions",
+        "name": "ASCOM Observing Conditions Hub (OCH)",
+        "display_name": "ASCOM Observing Conditions Hub (OCH)",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.OnStep.ObservingConditions",
+        "name": "OnStep Observing Conditions",
+        "display_name": "OnStep Observing Conditions",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.OpenWeatherMap.ObservingConditions",
+        "name": "OpenWeatherMap ObservingConditions",
+        "display_name": "OpenWeatherMap ObservingConditions",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.SimpleSQM.ObservingConditions",
+        "name": "SimpleSQM",
+        "display_name": "SimpleSQM",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.Simulator.ObservingConditions",
+        "name": "ASCOM Observing Conditions Simulator",
+        "display_name": "ASCOM Observing Conditions Simulator",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "NINA.OpenWeatherMap.Client",
+        "name": "OpenWeatherMap",
+        "display_name": "OpenWeatherMap",
+        "category": "N.I.N.A.",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "NINA.WeatherCompany.Client",
+        "name": "TheWeatherCompany",
+        "display_name": "TheWeatherCompany",
+        "category": "N.I.N.A.",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "NINA.WeatherUnderground.Client",
+        "name": "Weather Underground",
+        "display_name": "Weather Underground",
+        "category": "N.I.N.A.",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "NINA.OpenMeteo.Client",
+        "name": "OpenMeteo",
+        "display_name": "OpenMeteo",
+        "category": "N.I.N.A.",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": null,
+    "connected_device_id": null
+  },
+  "switch": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "ASCOM.ArduinoPowerController.Switch",
+        "name": "Arduino Power Controller",
+        "display_name": "Arduino Power Controller",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.OnStep.Switch",
+        "name": "OnStep Switch",
+        "display_name": "OnStep Switch",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "ASCOM.Simulator.Switch",
+        "name": "ASCOM SwitchV2 Simulator Driver",
+        "display_name": "ASCOM SwitchV2 Simulator Driver",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "SwitchSim.Switch",
+        "name": "Simulator",
+        "display_name": "Simulator",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": null,
+    "connected_device_id": null
+  },
+  "safety_monitor": {
+    "is_connected": false,
+    "devices": [
+      {
+        "id": "ASCOM.Simulator.SafetyMonitor",
+        "name": "ASCOM Simulator SafetyMonitor Driver",
+        "display_name": "ASCOM Simulator SafetyMonitor Driver",
+        "category": "ASCOM",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      },
+      {
+        "id": "613EC0FF-87D7-4475-9352-F6F6EB1CDE75",
+        "name": "N.I.N.A. Simulator Safety Device",
+        "display_name": "N.I.N.A. Simulator Safety Device",
+        "category": "N.I.N.A.",
+        "is_available": true,
+        "is_selected": false,
+        "is_connected": false
+      }
+    ],
+    "selected_device_id": null,
+    "connected_device_id": null
+  }
+}
