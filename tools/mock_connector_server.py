@@ -148,12 +148,10 @@ class Handler(BaseHTTPRequestHandler):
         mode = self.mode
         if path == SESSION_PATH:
             status, body = (200, self.payload) if mode == "sessions" else (503, NOT_READY)
-        elif path in (EQUIPMENT_PATH, EQUIPMENT_CURRENT_PATH):
-            if mode == "sessions":
-                status, body = 503, NOT_READY
-            else:
-                status = 200
-                body = self.equipment_payload if mode == "equipment" else self.current_payload
+        elif path == EQUIPMENT_PATH:
+            status, body = (200, self.equipment_payload) if mode == "equipment" else (503, NOT_READY)
+        elif path == EQUIPMENT_CURRENT_PATH:
+            status, body = (200, self.current_payload) if mode == "current" else (503, NOT_READY)
         elif path in ("/api/v1/equipment/camera", "/api/v1/equipment/mount",
                       "/api/v1/equipment/focuser", "/api/v1/equipment/filters"):
             if mode == "sessions":
