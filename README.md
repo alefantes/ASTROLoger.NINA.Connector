@@ -69,7 +69,7 @@ python tools/test_connector.py http://127.0.0.1:1889/api/v1/equipment
 
 ## Simulate the connector on another computer
 
-On a Mac without N.I.N.A., run the standalone Python server from this repository. It uses only the Python standard library and listens on all IPv4 interfaces. In a terminal, it opens an English menu with **Sessions**, **Equipment**, and **Current**. Select a mode to start the server; select another mode to switch its responses without restarting it. The server prints the URL for the selected mode:
+On a Mac without N.I.N.A., run the standalone Python server from this repository. It uses only the Python standard library and listens on all IPv4 interfaces. In a terminal, it opens an English menu with **Sessions**, **Equipment**, **Current**, and **Latest image**. Select a mode to start the server; select another mode to switch its responses without restarting it. The server prints the URL for the selected mode:
 
 ```bash
 python3 tools/mock_connector_server.py
@@ -81,9 +81,9 @@ python3 tools/mock_connector_server.py
 python3 tools/mock_connector_server.py --state empty
 ```
 
-**Equipment** serves the complete [mock_equipment.json](tools/mock_equipment.json) supplied from N.I.N.A.: 74 devices in 11 groups. **Current** simulates four connected devices (camera, mount, focuser, filter wheel) and serves only those groups and devices. The catalog fixture is unchanged. Endpoints outside the selected mode return HTTP 503. The image endpoint always returns HTTP 503 because this sample has no saved image.
+**Equipment** serves the complete [mock_equipment.json](tools/mock_equipment.json) supplied from N.I.N.A.: 74 devices in 11 groups. **Current** simulates four connected devices (camera, mount, focuser, filter wheel) and serves only those groups and devices. **Latest image** serves one sample saved-image metadata response from `/api/v1/image/latest`. The catalog fixture is unchanged. Endpoints outside the selected mode return HTTP 503.
 
-The preferred port is `1889`; use `--port 1890` to choose another. If the port is occupied, the server selects a free port and prints its actual URL. For noninteractive use, pass `--mode sessions`, `--mode equipment`, or `--mode current`. Without a terminal, the default remains `sessions`. Pass `--menu` to force the menu when input is redirected.
+The preferred port is `1889`; use `--port 1890` to choose another. If the port is occupied, the server selects a free port and prints its actual URL. For noninteractive use, pass `--mode sessions`, `--mode equipment`, `--mode current`, or `--mode image`. Without a terminal, the default remains `sessions`. Pass `--menu` to force the menu when input is redirected.
 
 ## Session data
 

@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
@@ -25,6 +26,7 @@ MODE_PATHS = {
     "sessions": SESSION_PATH,
     "equipment": EQUIPMENT_PATH,
     "current": EQUIPMENT_CURRENT_PATH,
+    "image": IMAGE_PATH,
 }
 CURRENT_DEVICE_IDS = {
     "camera": "4C0BBF74-0D95-41F6-AAD8-D6D58668CF2C",
@@ -79,6 +81,19 @@ def snapshot(state):
         },
         "advanced": {"is_present": False, "is_running": False, "target_count": 0},
         "sessions": sessions,
+    }
+
+
+def image_snapshot():
+    return {
+        "file_name": "LDN_531_Oiii_001.fits",
+        "target_name": "LDN 531",
+        "camera_name": "N.I.N.A. Simulator Camera",
+        "image_type": "LIGHT",
+        "filter": "Oiii",
+        "exposure_seconds": 200,
+        "exposure_started_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "exposure_number": 1,
     }
 
 
@@ -156,6 +171,7 @@ def local_ipv4_addresses():
 
 class Handler(BaseHTTPRequestHandler):
     payload = None
+    image_payload = None
     equipment_payload = None
     current_payload = None
     mode = "sessions"
@@ -181,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
                 equipment = self.equipment_payload if mode == "equipment" else self.current_payload
                 status, body = (200, equipment[group]) if equipment and group in equipment else (503, NOT_READY)
         elif path == IMAGE_PATH:
-            status, body = 503, NOT_READY
+            status, body = (200, self.image_payload) if mode == "image" else (503, NOT_READY)
         else:
             status, body = 404, NOT_READY
 
@@ -204,12 +220,13 @@ def bind_server(preferred_port, handler):
 
 
 def choose_mode():
-    choices = {"1": "sessions", "2": "equipment", "3": "current"}
+    choices = {"1": "sessions", "2": "equipment", "3": "current", "4": "image"}
     while True:
         print("\nMock Connector")
         print("1 - Sessions")
         print("2 - Equipment")
         print("3 - Current")
+        print("4 - Latest image")
         print("0 - Exit")
         try:
             choice = input("Select mode: ").strip()
@@ -220,11 +237,12 @@ def choose_mode():
             return None
         if choice in choices:
             return choices[choice]
-        print("Select 0, 1, 2, or 3.")
+        print("Select 0, 1, 2, 3, or 4.")
 
 
 def show_mode(mode, port, hosts):
-    print(f"Mode: {mode.title()}. Listening on port {port}.", flush=True)
+    title = "Latest image" if mode == "image" else mode.title()
+    print(f"Mode: {title}. Listening on port {port}.", flush=True)
     for host in hosts:
         print(f"http://{host}:{port}{MODE_PATHS[mode]}", flush=True)
 
@@ -246,6 +264,7 @@ def main():
     if mode is None:
         return
     Handler.payload = snapshot(args.state)
+    Handler.image_payload = image_snapshot()
     Handler.equipment_payload = equipment_snapshot()
     Handler.current_payload = current_equipment_snapshot(simulated_connected_equipment(Handler.equipment_payload))
     Handler.mode = mode
