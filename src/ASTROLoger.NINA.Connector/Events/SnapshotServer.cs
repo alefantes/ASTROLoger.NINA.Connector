@@ -207,7 +207,7 @@ public sealed class SnapshotServer : IAsyncDisposable
             {
                 SessionPath => store.CurrentSession,
                 ImagePath => store.CurrentImage,
-                EquipmentPath => store.CurrentEquipment,
+                EquipmentPath => ConnectedEquipment(store.CurrentEquipment),
                 EquipmentCatalogPath => store.CurrentEquipment,
                 FiltersPath => store.CurrentEquipment?.FilterWheel,
                 CameraPath => store.CurrentEquipment?.Camera,
@@ -228,6 +228,36 @@ public sealed class SnapshotServer : IAsyncDisposable
         catch (OperationCanceledException) when (timeout.IsCancellationRequested) { }
         catch (IOException) { }
         catch (SocketException) { }
+    }
+
+    private static IReadOnlyDictionary<string, EquipmentDevicePayload>? ConnectedEquipment(EquipmentSnapshotPayload? snapshot)
+    {
+        if (snapshot is null) return null;
+
+        var connected = new Dictionary<string, EquipmentDevicePayload>();
+        Add("camera", snapshot.Camera);
+        Add("mount", snapshot.Mount);
+        Add("focuser", snapshot.Focuser);
+        Add("filter_wheel", snapshot.FilterWheel);
+        Add("rotator", snapshot.Rotator);
+        Add("guider", snapshot.Guider);
+        Add("dome", snapshot.Dome);
+        Add("flat_device", snapshot.FlatDevice);
+        Add("weather", snapshot.Weather);
+        Add("switch", snapshot.Switch);
+        Add("safety_monitor", snapshot.SafetyMonitor);
+        return connected.Count == 0 ? null : connected;
+
+        void Add(string name, EquipmentDevicePayload group)
+        {
+            if (group.IsConnected != true) return;
+            connected.Add(name, group with
+            {
+                Devices = group.Devices?.Where(device => device.IsConnected).ToArray(),
+                SelectedDeviceId = string.Equals(group.SelectedDeviceId, group.ConnectedDeviceId,
+                    StringComparison.Ordinal) ? group.SelectedDeviceId : null,
+            });
+        }
     }
 
     public async Task StopAsync()

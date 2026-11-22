@@ -42,16 +42,24 @@ def endpoint_url(address, requested_path=None):
     return urlunsplit((parsed.scheme, parsed.netloc, path, "", ""))
 
 
-def valid_equipment(data):
+def valid_equipment(data, current=False):
     groups = ("camera", "mount", "focuser", "filter_wheel", "rotator", "guider",
               "dome", "flat_device", "weather", "switch", "safety_monitor")
-    if not isinstance(data, dict) or not set(groups) <= data.keys():
+    if not isinstance(data, dict):
         return False
-    for name in groups:
+    if current and not data:
+        return False
+    if not current and not set(groups) <= data.keys():
+        return False
+    if not data.keys() <= set(groups):
+        return False
+    for name in data:
         device = data[name]
         if not isinstance(device, dict) or not {"is_connected", "devices", "selected_device_id", "connected_device_id"} <= device.keys():
             return False
         if device["is_connected"] is not None and not isinstance(device["is_connected"], bool):
+            return False
+        if current and device["is_connected"] is not True:
             return False
         for key in ("selected_device_id", "connected_device_id"):
             if device[key] is not None and not isinstance(device[key], str):
@@ -67,7 +75,9 @@ def valid_equipment(data):
             for item in choices
         )):
             return False
-    filters = data["filter_wheel"].get("filters")
+        if current and choices is not None and not all(item["is_connected"] for item in choices):
+            return False
+    filters = data.get("filter_wheel", {}).get("filters")
     return filters is None or (isinstance(filters, list) and all(
         isinstance(item, dict)
         and isinstance(item.get("name"), str)
@@ -112,7 +122,7 @@ def show_snapshot(url):
         return 1
     path = urlsplit(url).path
     expected = {"file_name"} if path == IMAGE_PATH else {"has_session", "simple", "advanced", "sessions"}
-    valid = valid_equipment(data) if path in {EQUIPMENT_PATH, EQUIPMENT_CURRENT_PATH} else isinstance(data, dict) and expected <= data.keys()
+    valid = valid_equipment(data, current=path == EQUIPMENT_CURRENT_PATH) if path in {EQUIPMENT_PATH, EQUIPMENT_CURRENT_PATH} else isinstance(data, dict) and expected <= data.keys()
     if not valid:
         print("Получен неожиданный ответ вместо данных коннектора.")
         return 1
@@ -126,6 +136,7 @@ def show_menu(session_address):
         "2": (EQUIPMENT_PATH,),
         "3": (IMAGE_PATH,),
         "4": (SESSION_PATH, EQUIPMENT_PATH, IMAGE_PATH),
+        "5": (EQUIPMENT_CURRENT_PATH,),
     }
     while True:
         print("\nПроверка ASTROLoger Connector")
@@ -133,6 +144,7 @@ def show_menu(session_address):
         print("2 — Оборудование")
         print("3 — Последний снимок")
         print("4 — Всё")
+        print("5 — Текущее оборудование")
         print("0 — Выход")
         try:
             choice = input("Выберите пункт: ").strip()
@@ -142,7 +154,7 @@ def show_menu(session_address):
         if choice == "0":
             return 0
         if choice not in choices:
-            print("Выберите номер от 0 до 4.")
+            print("Выберите номер от 0 до 5.")
             continue
         for path in choices[choice]:
             print()

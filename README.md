@@ -15,7 +15,7 @@ The settings show both `localhost` / `127.0.0.1` and this computer's active IPv4
 | `GET /api/v1/session/current` | Current `SessionStatusPayload`, including all Simple and Advanced sequence objects. |
 | `GET /api/v1/image/latest` | Metadata of the most recently saved image. |
 | `GET /api/v1/equipment` | All equipment choices shown by N.I.N.A., grouped by device type, with selection and connection state. |
-| `GET /api/v1/equipment/current` | Same grouped equipment snapshot. |
+| `GET /api/v1/equipment/current` | Connected equipment only; returns HTTP 503 with `snapshot_not_ready` when nothing is connected. |
 | `GET /api/v1/equipment/filters` | Filter wheel connection state and filters configured in the active N.I.N.A. profile. |
 | `GET /api/v1/equipment/camera` | Camera connection state. |
 | `GET /api/v1/equipment/mount` | Mount connection state. |
@@ -35,7 +35,7 @@ The filter endpoint returns `is_connected` and a `filters` array. Each filter ha
 }
 ```
 
-The `/api/v1/equipment/camera`, `/mount`, `/focuser`, and `/filters` endpoints return the corresponding part of the equipment snapshot for clients that need one device at a time. The full snapshot includes all 11 N.I.N.A. device chooser groups, including devices that are not connected. It updates about every two seconds and does not depend on a sequence being available. For the response contract, see [PAYLOAD.md](PAYLOAD.md).
+The `/api/v1/equipment/camera`, `/mount`, `/focuser`, and `/filters` endpoints return the corresponding part of the equipment snapshot for clients that need one device at a time. `/api/v1/equipment` includes all 11 N.I.N.A. device chooser groups, including devices that are not connected. `/api/v1/equipment/current` includes only connected groups and only their connected devices. It returns HTTP 503 with `snapshot_not_ready` if no equipment is connected. The snapshot updates about every two seconds and does not depend on a sequence being available. For the response contract, see [PAYLOAD.md](PAYLOAD.md).
 
 For example, if the settings show `http://127.0.0.1:1889/api/v1/session/current`, test the server with:
 
@@ -81,7 +81,7 @@ python3 tools/mock_connector_server.py
 python3 tools/mock_connector_server.py --state empty
 ```
 
-**Equipment** serves the complete [mock_equipment.json](tools/mock_equipment.json) supplied from N.I.N.A.: 74 devices in 11 groups. **Current** serves the same groups with only selected or connected devices in each list; it preserves all recorded connection flags. Equipment responses are available at both `/api/v1/equipment` and `/api/v1/equipment/current`. Endpoints outside the selected mode return HTTP 503. The image endpoint always returns HTTP 503 because this sample has no saved image.
+**Equipment** serves the complete [mock_equipment.json](tools/mock_equipment.json) supplied from N.I.N.A.: 74 devices in 11 groups. **Current** simulates four connected devices (camera, mount, focuser, filter wheel) and serves only those groups and devices. The catalog fixture is unchanged. Endpoints outside the selected mode return HTTP 503. The image endpoint always returns HTTP 503 because this sample has no saved image.
 
 The preferred port is `1889`; use `--port 1890` to choose another. If the port is occupied, the server selects a free port and prints its actual URL. For noninteractive use, pass `--mode sessions`, `--mode equipment`, or `--mode current`. Without a terminal, the default remains `sessions`. Pass `--menu` to force the menu when input is redirected.
 

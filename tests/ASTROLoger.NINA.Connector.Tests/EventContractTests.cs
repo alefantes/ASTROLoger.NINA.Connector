@@ -89,9 +89,9 @@ public sealed class EventContractTests
 
         store.UpdateEquipment(new EquipmentSnapshotPayload(
             new EquipmentDevicePayload(true, null,
-                [new EquipmentCatalogDevicePayload("cam-1", "Camera One", "Camera One", "ASCOM", true, true, true),
-                 new EquipmentCatalogDevicePayload("cam-2", "Camera Two", "Camera Two", "ASCOM", true, false, false)],
-                "cam-1", "cam-1"),
+                [new EquipmentCatalogDevicePayload("cam-1", "Camera One", "Camera One", "ASCOM", true, false, true),
+                 new EquipmentCatalogDevicePayload("cam-2", "Camera Two", "Camera Two", "ASCOM", true, true, false)],
+                "cam-2", "cam-1"),
             new EquipmentDevicePayload(false, null,
                 [new EquipmentCatalogDevicePayload("mount-1", "Mount", "Mount", "ASCOM", true, true, false)],
                 "mount-1"),
@@ -111,26 +111,37 @@ public sealed class EventContractTests
         var equipment = json.RootElement;
         Assert.That(equipment.GetProperty("camera").GetProperty("is_connected").GetBoolean(), Is.True);
         var cameras = equipment.GetProperty("camera").GetProperty("devices");
-        Assert.That(cameras.GetArrayLength(), Is.EqualTo(2));
+        Assert.That(cameras.GetArrayLength(), Is.EqualTo(1));
         Assert.That(cameras[0].GetProperty("id").GetString(), Is.EqualTo("cam-1"));
         Assert.That(cameras[0].GetProperty("is_connected").GetBoolean(), Is.True);
-        Assert.That(cameras[1].GetProperty("is_connected").GetBoolean(), Is.False);
-        Assert.That(equipment.GetProperty("camera").GetProperty("selected_device_id").GetString(), Is.EqualTo("cam-1"));
-        Assert.That(equipment.GetProperty("mount").GetProperty("is_connected").GetBoolean(), Is.False);
-        Assert.That(equipment.GetProperty("mount").GetProperty("devices").GetArrayLength(), Is.EqualTo(1));
-        Assert.That(equipment.GetProperty("focuser").GetProperty("is_connected").ValueKind, Is.EqualTo(JsonValueKind.Null));
-        Assert.That(equipment.GetProperty("focuser").GetProperty("devices").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        Assert.That(equipment.GetProperty("camera").GetProperty("selected_device_id").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        Assert.That(equipment.TryGetProperty("mount", out _), Is.False);
+        Assert.That(equipment.TryGetProperty("focuser", out _), Is.False);
         var wheel = equipment.GetProperty("filter_wheel");
         Assert.That(wheel.GetProperty("is_connected").GetBoolean(), Is.True);
         Assert.That(wheel.GetProperty("filters")[0].GetProperty("name").GetString(), Is.EqualTo("L"));
         Assert.That(wheel.GetProperty("filters")[0].GetProperty("position").GetInt32(), Is.Zero);
         foreach (var group in new[] { "rotator", "guider", "dome", "flat_device", "weather", "switch", "safety_monitor" })
-            Assert.That(equipment.GetProperty(group).GetProperty("is_connected").GetBoolean(), Is.False);
+            Assert.That(equipment.TryGetProperty(group, out _), Is.False);
 
         using var catalogResponse = await client.GetAsync($"http://127.0.0.1:{activePort}/api/v1/equipment");
         Assert.That(catalogResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         using var catalogJson = JsonDocument.Parse(await catalogResponse.Content.ReadAsStringAsync());
         Assert.That(catalogJson.RootElement.GetProperty("camera").GetProperty("devices").GetArrayLength(), Is.EqualTo(2));
+        Assert.That(catalogJson.RootElement.GetProperty("camera").GetProperty("selected_device_id").GetString(), Is.EqualTo("cam-2"));
+        Assert.That(catalogJson.RootElement.GetProperty("mount").GetProperty("devices").GetArrayLength(), Is.EqualTo(1));
+
+        store.UpdateEquipment(new EquipmentSnapshotPayload(
+            new EquipmentDevicePayload(false), new EquipmentDevicePayload(false), new EquipmentDevicePayload(null),
+            new EquipmentDevicePayload(false), new EquipmentDevicePayload(false), new EquipmentDevicePayload(false),
+            new EquipmentDevicePayload(false), new EquipmentDevicePayload(false), new EquipmentDevicePayload(false),
+            new EquipmentDevicePayload(false), new EquipmentDevicePayload(false)));
+        using var disconnected = await client.GetAsync(url);
+        Assert.That(disconnected.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+        using var disconnectedJson = JsonDocument.Parse(await disconnected.Content.ReadAsStringAsync());
+        Assert.That(disconnectedJson.RootElement.GetProperty("detail").GetString(), Is.EqualTo("snapshot_not_ready"));
+        Assert.That((await client.GetAsync($"http://127.0.0.1:{activePort}/api/v1/equipment")).StatusCode,
+            Is.EqualTo(HttpStatusCode.OK));
     }
 
     [Test]

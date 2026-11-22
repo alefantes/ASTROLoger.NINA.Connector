@@ -1,6 +1,7 @@
 """Serve sample N.I.N.A. connector snapshots on localhost and local IPv4 addresses."""
 
 import argparse
+import copy
 import errno
 import ipaddress
 import json
@@ -24,6 +25,12 @@ MODE_PATHS = {
     "sessions": SESSION_PATH,
     "equipment": EQUIPMENT_PATH,
     "current": EQUIPMENT_CURRENT_PATH,
+}
+CURRENT_DEVICE_IDS = {
+    "camera": "4C0BBF74-0D95-41F6-AAD8-D6D58668CF2C",
+    "mount": "ScopeSim.Telescope",
+    "focuser": "FocusSim.Focuser",
+    "filter_wheel": "FilterWheelSim.FilterWheel",
 }
 
 
@@ -81,20 +88,33 @@ def equipment_snapshot():
 
 
 def current_equipment_snapshot(equipment):
-    """Keep selected or connected choices without changing recorded status flags."""
+    """Return only connected groups and devices, or no snapshot when none are connected."""
     current = {}
     for name, group in equipment.items():
-        selected = group.get("selected_device_id")
-        connected = group.get("connected_device_id")
+        if group.get("is_connected") is not True:
+            continue
         current[name] = {
             **group,
             "devices": [
                 device for device in group.get("devices") or []
-                if device.get("is_selected") or device.get("is_connected")
-                or (device.get("id") is not None and device.get("id") in (selected, connected))
+                if device.get("is_connected") is True
             ],
+            "selected_device_id": group.get("selected_device_id")
+            if group.get("selected_device_id") == group.get("connected_device_id") else None,
         }
-    return current
+    return current or None
+
+
+def simulated_connected_equipment(equipment):
+    """Connect four selected devices for the Current menu without changing the catalog fixture."""
+    simulated = copy.deepcopy(equipment)
+    for name, device_id in CURRENT_DEVICE_IDS.items():
+        group = simulated[name]
+        group["is_connected"] = True
+        group["connected_device_id"] = device_id
+        for device in group["devices"]:
+            device["is_connected"] = device["id"] == device_id
+    return simulated
 
 
 def local_ipv4_addresses():
@@ -151,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == EQUIPMENT_PATH:
             status, body = (200, self.equipment_payload) if mode == "equipment" else (503, NOT_READY)
         elif path == EQUIPMENT_CURRENT_PATH:
-            status, body = (200, self.current_payload) if mode == "current" else (503, NOT_READY)
+            status, body = (200, self.current_payload) if mode == "current" and self.current_payload else (503, NOT_READY)
         elif path in ("/api/v1/equipment/camera", "/api/v1/equipment/mount",
                       "/api/v1/equipment/focuser", "/api/v1/equipment/filters"):
             if mode == "sessions":
@@ -159,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 group = "filter_wheel" if path.endswith("/filters") else path.rsplit("/", 1)[-1]
                 equipment = self.equipment_payload if mode == "equipment" else self.current_payload
-                status, body = 200, equipment[group]
+                status, body = (200, equipment[group]) if equipment and group in equipment else (503, NOT_READY)
         elif path == IMAGE_PATH:
             status, body = 503, NOT_READY
         else:
@@ -227,7 +247,7 @@ def main():
         return
     Handler.payload = snapshot(args.state)
     Handler.equipment_payload = equipment_snapshot()
-    Handler.current_payload = current_equipment_snapshot(Handler.equipment_payload)
+    Handler.current_payload = current_equipment_snapshot(simulated_connected_equipment(Handler.equipment_payload))
     Handler.mode = mode
     server = bind_server(args.port, Handler)
     port = server.server_address[1]
