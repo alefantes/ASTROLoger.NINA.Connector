@@ -3,13 +3,17 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DataTemplate x:Key="OptionsTemplate">
         <StackPanel Margin="10">
-            <CheckBox Content="Enable connector server" IsChecked="{Binding Settings.Enabled}" />
-            <TextBlock Margin="0,12,0,3" Text="Preferred port" />
-            <TextBox Text="{Binding Settings.PreferredPort, UpdateSourceTrigger=PropertyChanged}" />
-            <TextBlock Margin="0,10,0,3" Text="Connector addresses (sessions)" />
+            <StackPanel Orientation="Horizontal">
+                <CheckBox Content="Enable / Disable server" IsChecked="{Binding Settings.Enabled}"
+                          VerticalAlignment="Center" />
+                <TextBlock Margin="18,0,6,0" Text="Preferred port" VerticalAlignment="Center" />
+                <TextBox Width="80" Text="{Binding Settings.PreferredPort, UpdateSourceTrigger=PropertyChanged}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Margin="0,10,0,3" Text="Connector addresses" />
             <TextBox Text="{Binding Settings.ActiveAddresses, Mode=OneWay}"
                      IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                     VerticalScrollBarVisibility="Auto" MinHeight="70" />
+                     VerticalScrollBarVisibility="Auto" MinHeight="190" />
             <TextBlock Margin="0,10,0,0" Text="{Binding Settings.ServerStatus}" TextWrapping="Wrap" />
             <TextBlock Margin="0,10,0,0" TextWrapping="Wrap"
                 Text="The switch starts or stops the HTTP server immediately. When on, the connector listens on localhost and this computer's IP addresses. If the preferred port is busy, another free port is selected and shown above. Toggle the server off and on, or restart N.I.N.A., after changing the preferred port. Use /api/v1/image/latest for the latest saved image metadata." />

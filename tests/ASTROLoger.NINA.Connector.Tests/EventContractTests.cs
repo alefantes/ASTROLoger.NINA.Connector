@@ -19,6 +19,13 @@ public sealed class EventContractTests
         var addresses = SnapshotServer.BuildAddresses(1889);
         Assert.That(addresses, Does.Contain("http://localhost:1889/api/v1/session/current"));
         Assert.That(addresses, Does.Contain("http://127.0.0.1:1889/api/v1/session/current"));
+        Assert.That(addresses, Does.Contain("http://localhost:1889/api/v1/equipment" + Environment.NewLine));
+        Assert.That(addresses, Does.Contain("http://127.0.0.1:1889/api/v1/equipment" + Environment.NewLine));
+        Assert.That(addresses, Does.Contain("http://localhost:1889/api/v1/equipment/current"));
+        Assert.That(addresses, Does.Contain("http://127.0.0.1:1889/api/v1/equipment/current"));
+        Assert.That(addresses, Does.Contain("Sessions"));
+        Assert.That(addresses, Does.Contain("Equipment"));
+        Assert.That(addresses, Does.Contain("Current equipment"));
     }
 
     [Test]

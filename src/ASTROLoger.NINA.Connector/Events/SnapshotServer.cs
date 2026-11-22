@@ -158,10 +158,19 @@ public sealed class SnapshotServer : IAsyncDisposable
             }
         }
         catch (NetworkInformationException) { }
-        return string.Join(Environment.NewLine,
-            hosts.OrderBy(host => host == "localhost" ? 0 : host == "127.0.0.1" ? 1 : 2)
-                 .ThenBy(host => host)
-                 .Select(host => $"http://{host}:{port}{SessionPath}"));
+        var orderedHosts = hosts.OrderBy(host => host == "localhost" ? 0 : host == "127.0.0.1" ? 1 : 2)
+            .ThenBy(host => host)
+            .ToArray();
+        var endpoints = new[]
+        {
+            (Title: "Sessions", Path: SessionPath),
+            (Title: "Equipment", Path: EquipmentCatalogPath),
+            (Title: "Current equipment", Path: EquipmentPath),
+        };
+        return string.Join(Environment.NewLine + Environment.NewLine,
+            endpoints.Select(endpoint => endpoint.Title + Environment.NewLine +
+                string.Join(Environment.NewLine,
+                    orderedHosts.Select(host => $"http://{host}:{port}{endpoint.Path}"))));
     }
 
     private async Task ServeAsync(CancellationToken token)

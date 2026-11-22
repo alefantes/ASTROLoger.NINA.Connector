@@ -8,7 +8,7 @@ On startup, the plugin binds an HTTP server on all local network interfaces. The
 
 The **Enable connector server** checkbox is on by default and saved in the N.I.N.A. profile. Turning it off immediately stops the HTTP listener and frees its port; turning it on starts the server again and checks port availability anew. Session and image snapshots continue to be collected in memory while the server is off.
 
-The settings show both `localhost` / `127.0.0.1` and this computer's active IPv4 addresses. Use a local address when ASTROLoger runs on the same computer; use an IP address when it runs on another computer. Remote access may require allowing N.I.N.A. through the Windows firewall. The server has no authentication, so expose its port only to networks you trust.
+The settings show separate address lists for Sessions, Equipment, and Current equipment. Each list includes `localhost` / `127.0.0.1` and this computer's active IPv4 addresses. Use a local address when ASTROLoger runs on the same computer; use an IP address when it runs on another computer. Remote access may require allowing N.I.N.A. through the Windows firewall. The server has no authentication, so expose its port only to networks you trust.
 
 | Endpoint | Response |
 | --- | --- |

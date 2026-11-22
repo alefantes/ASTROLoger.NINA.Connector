@@ -7,11 +7,12 @@
     <Title>ASTROLoger Connector</Title>
     <AssemblyTitle>$(Title)</AssemblyTitle>
     <Product>$(Title)</Product>
-    <Company>ASTROLoger</Company>
-    <Authors>ASTROLoger</Authors>
+    <Company>Alefantes</Company>
+    <Authors>Alefantes</Authors>
     <Description>N.I.N.A. session and image snapshot server for ASTROLoger</Description>
     <PluginLongDescription>Serves object sessions, exposure plans, sequence status, and latest saved image metadata over HTTP for ASTROLoger to request.</PluginLongDescription>
     <RepositoryUrl></RepositoryUrl>
+    <HomepageUrl></HomepageUrl>
     <MinimumNinaVersion>3.2.0.9001</MinimumNinaVersion>
     <PluginLicense>MPL-2.0</PluginLicense>
     <PluginLicenseUrl>https://www.mozilla.org/en-US/MPL/2.0/</PluginLicenseUrl>
@@ -23,6 +24,7 @@
     <AssemblyMetadata Include="License" Value="$(PluginLicense)" />
     <AssemblyMetadata Include="LicenseURL" Value="$(PluginLicenseUrl)" />
     <AssemblyMetadata Include="Repository" Value="$(RepositoryUrl)" />
+    <AssemblyMetadata Include="Homepage" Value="$(HomepageUrl)" />
     <AssemblyMetadata Include="LongDescription" Value="$(PluginLongDescription)" />
   </ItemGroup>
 </Project>
