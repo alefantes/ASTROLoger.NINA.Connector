@@ -105,4 +105,6 @@ The tests check the JSON contract, port conflict fallback, and HTTP responses. T
 
 ## Install
 
+After the first release is accepted into N.I.N.A.'s plugin catalog, install **ASTROLoger Connector** from the **Available plugins** tab and restart N.I.N.A. Release and submission steps are in [RELEASING.md](RELEASING.md). The connector is licensed under [MPL-2.0](LICENSE).
+
 Close N.I.N.A., then copy `src/ASTROLoger.NINA.Connector/bin/Release/net8.0-windows/ASTROLoger.NINA.Connector.dll` into `%LOCALAPPDATA%\NINA\Plugins\3.0.0\ASTROLoger Connector\`. Restart N.I.N.A. and open **Options > Plugins > ASTROLoger Connector**. The `3.0.0` directory is N.I.N.A.'s plugin folder for the 3.x branch.
