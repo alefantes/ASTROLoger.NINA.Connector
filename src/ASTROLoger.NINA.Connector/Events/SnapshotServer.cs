@@ -60,7 +60,7 @@ public sealed class SnapshotServer : IAsyncDisposable
             var actualPort = Start(preferredPort);
             settings.PreferredPort = actualPort.ToString();
             settings.SetServerInfo(
-                BuildAddresses(actualPort),
+                BuildAddresses(actualPort, settings.AllowLanAccess),
                 actualPort == preferredPort
                     ? $"Listening on port {actualPort}."
                     : $"Port {preferredPort} was occupied. Listening on free port {actualPort} instead.");
@@ -106,20 +106,20 @@ public sealed class SnapshotServer : IAsyncDisposable
         // Start() both checks and reserves the port, avoiding a check/bind race.
         for (var offset = 0; offset <= 100 && preferredPort + offset <= 65535; offset++)
         {
-            if (TryBind(preferredPort + offset, out var bound)) return Run(bound);
+            if (TryBind(preferredPort + offset, settings?.AllowLanAccess == true, out var bound)) return Run(bound);
         }
 
         // Let the operating system choose a free port if the nearby range is full.
-        if (TryBind(0, out var fallback)) return Run(fallback);
+        if (TryBind(0, settings?.AllowLanAccess == true, out var fallback)) return Run(fallback);
         throw new SocketException((int)SocketError.AddressAlreadyInUse);
     }
 
-    private static bool TryBind(int port, out TcpListener bound)
+    private static bool TryBind(int port, bool allowLanAccess, out TcpListener bound)
     {
-        bound = Socket.OSSupportsIPv6
+        bound = allowLanAccess && Socket.OSSupportsIPv6
             ? new TcpListener(IPAddress.IPv6Any, port)
-            : new TcpListener(IPAddress.Any, port);
-        if (Socket.OSSupportsIPv6) bound.Server.DualMode = true;
+            : new TcpListener(allowLanAccess ? IPAddress.Any : IPAddress.Loopback, port);
+        if (allowLanAccess && Socket.OSSupportsIPv6) bound.Server.DualMode = true;
         bound.Server.ExclusiveAddressUse = true;
         try
         {
@@ -141,19 +141,22 @@ public sealed class SnapshotServer : IAsyncDisposable
         return ((IPEndPoint)bound.LocalEndpoint).Port;
     }
 
-    public static string BuildAddresses(int port)
+    public static string BuildAddresses(int port, bool allowLanAccess = false)
     {
         var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "localhost", "127.0.0.1" };
         try
         {
-            foreach (var network in NetworkInterface.GetAllNetworkInterfaces())
+            if (allowLanAccess)
             {
-                if (network.OperationalStatus != OperationalStatus.Up) continue;
-                foreach (var unicast in network.GetIPProperties().UnicastAddresses)
+                foreach (var network in NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    var address = unicast.Address;
-                    if (address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address))
-                        hosts.Add(address.ToString());
+                    if (network.OperationalStatus != OperationalStatus.Up) continue;
+                    foreach (var unicast in network.GetIPProperties().UnicastAddresses)
+                    {
+                        var address = unicast.Address;
+                        if (address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address))
+                            hosts.Add(address.ToString());
+                    }
                 }
             }
         }
@@ -214,7 +217,7 @@ public sealed class SnapshotServer : IAsyncDisposable
             var path = parts.Length == 3 && parts[0] == "GET" ? parts[1].Split('?', 2)[0] : "";
             object? payload = path switch
             {
-                SessionPath => store.CurrentSession,
+                SessionPath => SessionPayloadForCurrentAccess(),
                 ImagePath => store.CurrentImage,
                 EquipmentPath => ConnectedEquipment(store.CurrentEquipment),
                 EquipmentCatalogPath => store.CurrentEquipment,
@@ -237,6 +240,22 @@ public sealed class SnapshotServer : IAsyncDisposable
         catch (OperationCanceledException) when (timeout.IsCancellationRequested) { }
         catch (IOException) { }
         catch (SocketException) { }
+    }
+
+    private SessionStatusPayload? SessionPayloadForCurrentAccess()
+    {
+        var payload = store.CurrentSession;
+        if (payload is null || settings?.AllowLanAccess != true) return payload;
+
+        return payload with
+        {
+            Sessions = payload.Sessions.Select(session => session with
+            {
+                LatitudeDegrees = null,
+                LongitudeDegrees = null,
+                ElevationM = null,
+            }).ToArray(),
+        };
     }
 
     private static IReadOnlyDictionary<string, EquipmentDevicePayload>? ConnectedEquipment(EquipmentSnapshotPayload? snapshot)

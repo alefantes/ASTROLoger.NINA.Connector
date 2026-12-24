@@ -30,6 +30,7 @@ public sealed class PluginSettings : BaseINPC, IDisposable
         profiles.ProfileChanged += OnProfileChanged;
         initialized = true;
         RaisePropertyChanged(nameof(Enabled));
+        RaisePropertyChanged(nameof(AllowLanAccess));
         RaisePropertyChanged(nameof(PreferredPort));
         RaisePropertyChanged(nameof(ActiveAddresses));
         RaisePropertyChanged(nameof(ServerStatus));
@@ -37,11 +38,23 @@ public sealed class PluginSettings : BaseINPC, IDisposable
 
     public bool Enabled
     {
-        get => options.GetValueBoolean(nameof(Enabled), true);
+        get => options.GetValueBoolean(nameof(Enabled), false);
         set
         {
             if (Enabled == value) return;
             options.SetValueBoolean(nameof(Enabled), value);
+            RaisePropertyChanged();
+            EnabledChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool AllowLanAccess
+    {
+        get => options.GetValueBoolean(nameof(AllowLanAccess), false);
+        set
+        {
+            if (AllowLanAccess == value) return;
+            options.SetValueBoolean(nameof(AllowLanAccess), value);
             RaisePropertyChanged();
             EnabledChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -67,6 +80,7 @@ public sealed class PluginSettings : BaseINPC, IDisposable
     private void OnProfileChanged(object? sender, EventArgs args)
     {
         RaisePropertyChanged(nameof(Enabled));
+        RaisePropertyChanged(nameof(AllowLanAccess));
         RaisePropertyChanged(nameof(PreferredPort));
         EnabledChanged?.Invoke(this, EventArgs.Empty);
     }
