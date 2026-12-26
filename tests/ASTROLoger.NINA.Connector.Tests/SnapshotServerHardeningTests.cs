@@ -31,6 +31,30 @@ public sealed class SnapshotServerHardeningTests
     }
 
     [Test]
+    public async Task ConfiguredClientLimitQueuesRequestsUntilAHandlerFinishes()
+    {
+        var store = new SnapshotStore();
+        store.UpdateSession(new SessionSnapshot(0, false, 0, false, false).ToPayload());
+        await using var server = new SnapshotServer(store);
+        var port = await server.StartAsync(AvailablePort(), maxConcurrentClients: 1);
+
+        using var slow = new TcpClient();
+        await slow.ConnectAsync(IPAddress.Loopback, port);
+        await slow.GetStream().WriteAsync(Encoding.ASCII.GetBytes(
+            "GET /api/v1/session/current HTTP/1.1\r\nHost: localhost\r\n"));
+        await Task.Delay(100);
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        var nextRequest = http.GetAsync($"http://127.0.0.1:{port}/api/v1/session/current");
+        await Task.Delay(100);
+        Assert.That(nextRequest.IsCompleted, Is.False);
+
+        slow.Dispose();
+        using var response = await nextRequest;
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
     public async Task OversizedRequestLineAndHeadersAreRejectedWithoutStoppingServer()
     {
         var store = new SnapshotStore();

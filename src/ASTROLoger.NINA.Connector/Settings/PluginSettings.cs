@@ -9,6 +9,8 @@ namespace ASTROLoger.NINA.Connector.Settings;
 [PartCreationPolicy(CreationPolicy.Shared)]
 public sealed class PluginSettings : BaseINPC, IDisposable
 {
+    public const int DefaultClientLimit = 4;
+    public const int MaximumClientLimit = 10;
     private const string SafeServerDefaultsApplied = nameof(SafeServerDefaultsApplied);
     private readonly IProfileService profiles;
     private readonly PluginOptionsAccessor options;
@@ -17,6 +19,7 @@ public sealed class PluginSettings : BaseINPC, IDisposable
     private string serverStatus = "";
 
     public event EventHandler? EnabledChanged;
+    public IReadOnlyList<int> ClientLimitOptions { get; } = Enumerable.Range(1, MaximumClientLimit).ToArray();
 
     [ImportingConstructor]
     public PluginSettings(IProfileService profiles)
@@ -29,11 +32,13 @@ public sealed class PluginSettings : BaseINPC, IDisposable
     {
         if (initialized) return;
         ApplySafeServerDefaults();
+        NormalizeClientLimit();
         profiles.ProfileChanged += OnProfileChanged;
         initialized = true;
         RaisePropertyChanged(nameof(Enabled));
         RaisePropertyChanged(nameof(AllowLanAccess));
         RaisePropertyChanged(nameof(PreferredPort));
+        RaisePropertyChanged(nameof(MaxConcurrentClients));
         RaisePropertyChanged(nameof(ActiveAddresses));
         RaisePropertyChanged(nameof(ServerStatus));
     }
@@ -68,6 +73,22 @@ public sealed class PluginSettings : BaseINPC, IDisposable
         set { options.SetValueString(nameof(PreferredPort), value?.Trim() ?? string.Empty); RaisePropertyChanged(); }
     }
 
+    public int MaxConcurrentClients
+    {
+        get
+        {
+            var stored = options.GetValueString(nameof(MaxConcurrentClients), DefaultClientLimit.ToString());
+            return int.TryParse(stored, out var value)
+                ? Math.Clamp(value, 1, MaximumClientLimit) : DefaultClientLimit;
+        }
+        set
+        {
+            if (value is < 1 or > MaximumClientLimit) throw new ArgumentOutOfRangeException(nameof(value));
+            options.SetValueString(nameof(MaxConcurrentClients), value.ToString());
+            RaisePropertyChanged();
+        }
+    }
+
     public string ActiveAddresses => activeAddresses;
     public string ServerStatus => serverStatus;
 
@@ -82,9 +103,11 @@ public sealed class PluginSettings : BaseINPC, IDisposable
     private void OnProfileChanged(object? sender, EventArgs args)
     {
         ApplySafeServerDefaults();
+        NormalizeClientLimit();
         RaisePropertyChanged(nameof(Enabled));
         RaisePropertyChanged(nameof(AllowLanAccess));
         RaisePropertyChanged(nameof(PreferredPort));
+        RaisePropertyChanged(nameof(MaxConcurrentClients));
         EnabledChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -96,6 +119,13 @@ public sealed class PluginSettings : BaseINPC, IDisposable
         options.SetValueBoolean(nameof(Enabled), false);
         options.SetValueBoolean(nameof(AllowLanAccess), false);
         options.SetValueBoolean(SafeServerDefaultsApplied, true);
+    }
+
+    private void NormalizeClientLimit()
+    {
+        var stored = options.GetValueString(nameof(MaxConcurrentClients), DefaultClientLimit.ToString());
+        var normalized = MaxConcurrentClients.ToString();
+        if (stored != normalized) options.SetValueString(nameof(MaxConcurrentClients), normalized);
     }
 
     public void Dispose()

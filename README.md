@@ -4,6 +4,8 @@ This independent N.I.N.A. 3.2 plugin serves the current session snapshot and the
 
 ## HTTP addresses
 
+**Maximum simultaneous clients** is saved per N.I.N.A. profile. Choose a value from `1` to `10`; the default is `4`. It limits concurrent HTTP request handlers. Toggle the server off and on, or restart N.I.N.A., to apply a change. A value saved by an earlier build outside this range is corrected when the profile loads (`50` becomes `10`).
+
 The HTTP server is disabled by default. When enabled, it listens on `127.0.0.1` unless **Allow access from LAN** is selected; that option makes it listen on all network interfaces. The preferred port is `1889`. Binding is the availability check: if the preferred address and port are occupied, the plugin tries the next 100 ports, then lets the operating system assign a free port. It writes the port actually bound back to the N.I.N.A. profile and displays the usable URLs under **Options > Plugins > ASTROLoger Connector**. After changing the preferred port, toggle the server off and on or restart N.I.N.A.
 
 The server enabled state and LAN access setting are saved in the N.I.N.A. profile. On the first run with this safety update, previously saved server and LAN access settings are switched off once for each profile. The user can turn them on again, and later restarts preserve that choice. Turning the server off immediately stops the HTTP listener, frees its port and pauses session and equipment polling. Turning it on starts the server and polling again. The latest saved image metadata continues to be collected while the server is off.

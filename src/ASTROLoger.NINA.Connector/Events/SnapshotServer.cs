@@ -14,7 +14,8 @@ namespace ASTROLoger.NINA.Connector.Events;
 [PartCreationPolicy(CreationPolicy.Shared)]
 public sealed class SnapshotServer : IAsyncDisposable
 {
-    private const int MaxConcurrentClients = 4;
+    private const int DefaultMaxConcurrentClients = PluginSettings.DefaultClientLimit;
+    private const int MaxAllowedConcurrentClients = PluginSettings.MaximumClientLimit;
     private const int MaxRequestLineBytes = 8192;
     private const int MaxHeaderBytes = 16384;
     private const int MaxHeaderLines = 32;
@@ -61,10 +62,11 @@ public sealed class SnapshotServer : IAsyncDisposable
                 "Enter a port from 1 to 65535, then toggle the server off and on."));
             return;
         }
+        var maxConcurrentClients = settings.MaxConcurrentClients;
 
         try
         {
-            var actualPort = StartCore(preferredPort);
+            var actualPort = StartCore(preferredPort, maxConcurrentClients);
             var addresses = BuildAddresses(actualPort, settings.AllowLanAccess);
             UpdateSettings(updateContext, () =>
             {
@@ -125,30 +127,34 @@ public sealed class SnapshotServer : IAsyncDisposable
         }
     }
 
-    public async Task<int> StartAsync(int preferredPort)
+    public async Task<int> StartAsync(int preferredPort, int maxConcurrentClients = DefaultMaxConcurrentClients)
     {
         await lifecycle.WaitAsync();
         try
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
-            return StartCore(preferredPort);
+            return StartCore(preferredPort, maxConcurrentClients);
         }
         finally { lifecycle.Release(); }
     }
 
-    private int StartCore(int preferredPort)
+    private int StartCore(int preferredPort, int maxConcurrentClients)
     {
         if (preferredPort is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(preferredPort));
+        if (maxConcurrentClients is < 1 or > MaxAllowedConcurrentClients)
+            throw new ArgumentOutOfRangeException(nameof(maxConcurrentClients));
         if (BoundPort is { } runningPort) return runningPort;
 
         // Start() both checks and reserves the port, avoiding a check/bind race.
         for (var offset = 0; offset <= 100 && preferredPort + offset <= 65535; offset++)
         {
-            if (TryBind(preferredPort + offset, settings?.AllowLanAccess == true, out var bound)) return Run(bound);
+            if (TryBind(preferredPort + offset, settings?.AllowLanAccess == true, out var bound))
+                return Run(bound, maxConcurrentClients);
         }
 
         // Let the operating system choose a free port if the nearby range is full.
-        if (TryBind(0, settings?.AllowLanAccess == true, out var fallback)) return Run(fallback);
+        if (TryBind(0, settings?.AllowLanAccess == true, out var fallback))
+            return Run(fallback, maxConcurrentClients);
         throw new SocketException((int)SocketError.AddressAlreadyInUse);
     }
 
@@ -171,11 +177,11 @@ public sealed class SnapshotServer : IAsyncDisposable
         }
     }
 
-    private int Run(TcpListener bound)
+    private int Run(TcpListener bound, int maxConcurrentClients)
     {
         listener = bound;
         shutdown = new CancellationTokenSource();
-        server = ServeAsync(shutdown.Token);
+        server = ServeAsync(shutdown.Token, maxConcurrentClients);
         return ((IPEndPoint)bound.LocalEndpoint).Port;
     }
 
@@ -214,9 +220,9 @@ public sealed class SnapshotServer : IAsyncDisposable
                     orderedHosts.Select(host => $"http://{host}:{port}{endpoint.Path}"))));
     }
 
-    private async Task ServeAsync(CancellationToken token)
+    private async Task ServeAsync(CancellationToken token, int maxConcurrentClients)
     {
-        var capacity = new SemaphoreSlim(MaxConcurrentClients, MaxConcurrentClients);
+        var capacity = new SemaphoreSlim(maxConcurrentClients, maxConcurrentClients);
         var handlers = new HashSet<Task>();
         try
         {

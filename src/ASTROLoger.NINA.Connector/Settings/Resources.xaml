@@ -12,6 +12,13 @@
                 <TextBox Width="80" Text="{Binding Settings.PreferredPort, UpdateSourceTrigger=PropertyChanged}"
                          VerticalAlignment="Center" />
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Margin="0,0,6,0" Text="Maximum simultaneous clients" VerticalAlignment="Center" />
+                <ComboBox Width="80" ItemsSource="{Binding Settings.ClientLimitOptions}"
+                          SelectedItem="{Binding Settings.MaxConcurrentClients}" VerticalAlignment="Center" />
+                <TextBlock Margin="8,0,0,0" Text="(toggle the server off and on to apply)"
+                           VerticalAlignment="Center" />
+            </StackPanel>
             <TextBlock Margin="0,6,0,0" TextWrapping="Wrap"
                 Text="LAN access has no authentication. For safety, observing-site latitude, longitude and elevation are not sent in session responses when LAN access is enabled; enter the coordinates manually in ASTROLoger. Only enable LAN access on a trusted network." />
             <TextBlock Margin="0,10,0,3" Text="Connector addresses" />
