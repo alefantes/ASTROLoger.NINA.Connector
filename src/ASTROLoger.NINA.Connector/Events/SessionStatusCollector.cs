@@ -110,10 +110,10 @@ public sealed class SessionStatusCollector : IAsyncDisposable
 
         try
         {
-            await lifecycle.WaitAsync();
+            await lifecycle.WaitAsync().ConfigureAwait(false);
             try
             {
-                await StopPollingAsync();
+                await StopPollingAsync().ConfigureAwait(false);
                 if (Volatile.Read(ref disposed) == 0 && Volatile.Read(ref enabled) != 0) StartPolling();
             }
             finally { lifecycle.Release(); }
@@ -140,7 +140,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
                             if (!IsActive(run)) return;
                             PublishEquipment(run);
                             if (IsActive(run) && sequences.Initialized) PublishIfChanged(run);
-                        }, DispatcherPriority.Normal, token).Task;
+                        }, DispatcherPriority.Normal, token).Task.ConfigureAwait(false);
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -148,7 +148,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
                     Logger.Error("ASTROLoger Connector could not read sequence status", ex);
                 }
 
-                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                await Task.Delay(TimeSpan.FromSeconds(2), token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -379,7 +379,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
                 if (!IsActive(run)) return;
                 if (sender is ISimpleSequenceVM) run.SimpleRunning = running;
                 PublishIfChanged(run);
-            }, DispatcherPriority.Normal, run.Token).Task;
+            }, DispatcherPriority.Normal, run.Token).Task.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (run.Token.IsCancellationRequested) { }
         catch (Exception ex)
@@ -395,9 +395,9 @@ public sealed class SessionStatusCollector : IAsyncDisposable
 
         try
         {
-            await run.Cancellation.CancelAsync();
+            await run.Cancellation.CancelAsync().ConfigureAwait(false);
             Unsubscribe();
-            try { await run.Monitor; }
+            try { await run.Monitor.ConfigureAwait(false); }
             catch (OperationCanceledException) when (run.Token.IsCancellationRequested) { }
         }
         finally
@@ -425,8 +425,8 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         Volatile.Write(ref enabled, 0);
         settings.EnabledChanged -= OnEnabledChanged;
         store.ClearLiveSnapshots();
-        await lifecycle.WaitAsync();
-        try { await StopPollingAsync(); }
+        await lifecycle.WaitAsync().ConfigureAwait(false);
+        try { await StopPollingAsync().ConfigureAwait(false); }
         finally { lifecycle.Release(); }
     }
 

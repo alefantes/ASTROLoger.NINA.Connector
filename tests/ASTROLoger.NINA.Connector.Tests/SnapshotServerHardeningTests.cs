@@ -98,6 +98,71 @@ public sealed class SnapshotServerHardeningTests
         finally { await server.DisposeAsync(); }
     }
 
+    [Test]
+    public async Task DisposeCompletesWithoutPumpingCallingSynchronizationContext()
+    {
+        await using var server = new SnapshotServer(new SnapshotStore());
+        var port = await server.StartAsync(AvailablePort());
+        using var slow = new TcpClient();
+        await slow.ConnectAsync(IPAddress.Loopback, port);
+        await slow.GetStream().WriteAsync(Encoding.ASCII.GetBytes("GET /api/v1/session/current"));
+
+        var context = new PausedSynchronizationContext();
+        var completed = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(context);
+            try
+            {
+                server.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                completed.TrySetResult(null);
+            }
+            catch (Exception ex) { completed.TrySetResult(ex); }
+        }) { IsBackground = true };
+        thread.Start();
+
+        try
+        {
+            Assert.That(await Task.WhenAny(completed.Task, Task.Delay(TimeSpan.FromSeconds(2))),
+                Is.SameAs(completed.Task), "Server shutdown waited for the calling UI context.");
+            Assert.That(await completed.Task, Is.Null);
+        }
+        finally
+        {
+            context.Resume();
+            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    private sealed class PausedSynchronizationContext : SynchronizationContext
+    {
+        private readonly Queue<(SendOrPostCallback Callback, object? State)> pending = new();
+        private bool resumed;
+
+        public override void Post(SendOrPostCallback callback, object? state)
+        {
+            lock (pending)
+            {
+                if (!resumed)
+                {
+                    pending.Enqueue((callback, state));
+                    return;
+                }
+            }
+            ThreadPool.QueueUserWorkItem(_ => callback(state));
+        }
+
+        public void Resume()
+        {
+            lock (pending)
+            {
+                resumed = true;
+                while (pending.TryDequeue(out var callback))
+                    ThreadPool.QueueUserWorkItem(_ => callback.Callback(callback.State));
+            }
+        }
+    }
+
     private static int AvailablePort()
     {
         using var probe = new TcpListener(IPAddress.Loopback, 0);

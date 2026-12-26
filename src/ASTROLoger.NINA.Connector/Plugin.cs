@@ -31,8 +31,8 @@ public sealed class Plugin : PluginBase
 
     public override async Task Teardown()
     {
-        await Server.DisposeAsync();
-        await Sessions.DisposeAsync();
+        await Server.DisposeAsync().ConfigureAwait(false);
+        await Sessions.DisposeAsync().ConfigureAwait(false);
         ImageEvents.Dispose();
         Settings.Dispose();
     }

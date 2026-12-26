@@ -53,44 +53,62 @@ public sealed class SnapshotServer : IAsyncDisposable
         finally { lifecycle.Release(); }
     }
 
-    private void StartConfigured(PluginSettings settings)
+    private void StartConfigured(PluginSettings settings, SynchronizationContext? updateContext = null)
     {
         if (!int.TryParse(settings.PreferredPort, out var preferredPort) || preferredPort is < 1 or > 65535)
         {
-            settings.SetServerInfo("Server is not running.", "Enter a port from 1 to 65535, then toggle the server off and on.");
+            UpdateSettings(updateContext, () => settings.SetServerInfo("Server is not running.",
+                "Enter a port from 1 to 65535, then toggle the server off and on."));
             return;
         }
 
         try
         {
             var actualPort = StartCore(preferredPort);
-            settings.PreferredPort = actualPort.ToString();
-            settings.SetServerInfo(
-                BuildAddresses(actualPort, settings.AllowLanAccess),
-                actualPort == preferredPort
-                    ? $"Listening on port {actualPort}."
-                    : $"Port {preferredPort} was occupied. Listening on free port {actualPort} instead.");
+            var addresses = BuildAddresses(actualPort, settings.AllowLanAccess);
+            UpdateSettings(updateContext, () =>
+            {
+                settings.PreferredPort = actualPort.ToString();
+                settings.SetServerInfo(addresses,
+                    actualPort == preferredPort
+                        ? $"Listening on port {actualPort}."
+                        : $"Port {preferredPort} was occupied. Listening on free port {actualPort} instead.");
+            });
         }
         catch (SocketException ex)
         {
             Logger.Error("ASTROLoger Connector could not start its server", ex);
-            settings.SetServerInfo("Server is not running.", $"Could not bind a port: {ex.SocketErrorCode}.");
+            UpdateSettings(updateContext, () => settings.SetServerInfo("Server is not running.",
+                $"Could not bind a port: {ex.SocketErrorCode}."));
         }
+    }
+
+    private void UpdateSettings(SynchronizationContext? context, Action update)
+    {
+        void Apply()
+        {
+            if (Volatile.Read(ref disposed) == 0) update();
+        }
+
+        if (context is null || ReferenceEquals(SynchronizationContext.Current, context)) Apply();
+        else context.Post(_ => Apply(), null);
     }
 
     private async void OnEnabledChanged(object? sender, EventArgs args)
     {
+        var updateContext = SynchronizationContext.Current;
         try
         {
-            await lifecycle.WaitAsync();
+            await lifecycle.WaitAsync().ConfigureAwait(false);
             try
             {
                 if (Volatile.Read(ref disposed) != 0) return;
-                await StopCoreAsync();
+                await StopCoreAsync().ConfigureAwait(false);
                 if (Volatile.Read(ref disposed) == 0 && settings is { } current)
                 {
-                    if (current.Enabled) StartConfigured(current);
-                    else current.SetServerInfo("Server is disabled.", "Enable the server to make snapshots available.");
+                    if (current.Enabled) StartConfigured(current, updateContext);
+                    else UpdateSettings(updateContext, () => current.SetServerInfo("Server is disabled.",
+                        "Enable the server to make snapshots available."));
                 }
             }
             finally
@@ -102,7 +120,8 @@ public sealed class SnapshotServer : IAsyncDisposable
         {
             Logger.Error("ASTROLoger Connector could not switch its server", ex);
             if (Volatile.Read(ref disposed) == 0)
-                settings?.SetServerInfo("Server is not running.", "Could not change the server state; try again.");
+                UpdateSettings(updateContext, () => settings?.SetServerInfo("Server is not running.",
+                    "Could not change the server state; try again."));
         }
     }
 
@@ -418,17 +437,17 @@ public sealed class SnapshotServer : IAsyncDisposable
 
     public async Task StopAsync()
     {
-        await lifecycle.WaitAsync();
-        try { await StopCoreAsync(); }
+        await lifecycle.WaitAsync().ConfigureAwait(false);
+        try { await StopCoreAsync().ConfigureAwait(false); }
         finally { lifecycle.Release(); }
     }
 
     private async Task StopCoreAsync()
     {
         if (shutdown is null) return;
-        await shutdown.CancelAsync();
+        await shutdown.CancelAsync().ConfigureAwait(false);
         listener?.Stop();
-        try { if (server is not null) await server; }
+        try { if (server is not null) await server.ConfigureAwait(false); }
         finally
         {
             shutdown.Dispose();
@@ -442,7 +461,7 @@ public sealed class SnapshotServer : IAsyncDisposable
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         if (settings is { } current) current.EnabledChanged -= OnEnabledChanged;
-        await StopAsync();
+        await StopAsync().ConfigureAwait(false);
         settings = null;
     }
 }
