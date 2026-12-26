@@ -10,7 +10,7 @@
     <Company>Alefantes</Company>
     <Authors>Alefantes</Authors>
     <Description>N.I.N.A. session, equipment and image snapshots for ASTROLoger</Description>
-    <PluginLongDescription>Serves object sessions, exposure plans, sequence status, equipment and latest saved image metadata over HTTP for ASTROLoger to request. The server listens on the local network without authentication; use it only on trusted networks.</PluginLongDescription>
+    <PluginLongDescription>Serves object sessions, exposure plans, sequence status, equipment and latest saved image metadata over HTTP for ASTROLoger to request. The server is disabled by default and listens locally unless LAN access is enabled. LAN access has no authentication; use it only on trusted networks.</PluginLongDescription>
     <RepositoryUrl>https://github.com/alefantes/ASTROLoger.NINA.Connector</RepositoryUrl>
     <HomepageUrl>https://github.com/alefantes/ASTROLoger_Releases/releases</HomepageUrl>
     <MinimumNinaVersion>3.2.0.9001</MinimumNinaVersion>

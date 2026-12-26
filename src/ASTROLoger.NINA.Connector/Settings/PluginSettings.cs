@@ -9,6 +9,7 @@ namespace ASTROLoger.NINA.Connector.Settings;
 [PartCreationPolicy(CreationPolicy.Shared)]
 public sealed class PluginSettings : BaseINPC, IDisposable
 {
+    private const string SafeServerDefaultsApplied = nameof(SafeServerDefaultsApplied);
     private readonly IProfileService profiles;
     private readonly PluginOptionsAccessor options;
     private bool initialized;
@@ -27,6 +28,7 @@ public sealed class PluginSettings : BaseINPC, IDisposable
     public void Initialize()
     {
         if (initialized) return;
+        ApplySafeServerDefaults();
         profiles.ProfileChanged += OnProfileChanged;
         initialized = true;
         RaisePropertyChanged(nameof(Enabled));
@@ -79,10 +81,21 @@ public sealed class PluginSettings : BaseINPC, IDisposable
 
     private void OnProfileChanged(object? sender, EventArgs args)
     {
+        ApplySafeServerDefaults();
         RaisePropertyChanged(nameof(Enabled));
         RaisePropertyChanged(nameof(AllowLanAccess));
         RaisePropertyChanged(nameof(PreferredPort));
         EnabledChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ApplySafeServerDefaults()
+    {
+        if (options.GetValueBoolean(SafeServerDefaultsApplied, false)) return;
+
+        // Earlier versions could leave the server enabled in an existing profile.
+        options.SetValueBoolean(nameof(Enabled), false);
+        options.SetValueBoolean(nameof(AllowLanAccess), false);
+        options.SetValueBoolean(SafeServerDefaultsApplied, true);
     }
 
     public void Dispose()
