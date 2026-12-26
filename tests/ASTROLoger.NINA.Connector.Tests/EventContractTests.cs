@@ -37,7 +37,7 @@ public sealed class EventContractTests
         var busyPort = ((IPEndPoint)occupied.LocalEndpoint).Port;
         var store = new SnapshotStore();
         await using var server = new SnapshotServer(store);
-        var activePort = server.Start(busyPort);
+        var activePort = await server.StartAsync(busyPort);
         Assert.That(activePort, Is.Not.EqualTo(busyPort));
         Assert.That(server.BoundPort, Is.EqualTo(activePort));
 
@@ -74,7 +74,7 @@ public sealed class EventContractTests
             probe.Server.ExclusiveAddressUse = true;
             probe.Start();
         }
-        Assert.That(server.Start(activePort), Is.EqualTo(activePort));
+        Assert.That(await server.StartAsync(activePort), Is.EqualTo(activePort));
         Assert.That((int)(await client.GetAsync(url)).StatusCode, Is.EqualTo(200));
     }
 
@@ -88,7 +88,7 @@ public sealed class EventContractTests
 
         var store = new SnapshotStore();
         await using var server = new SnapshotServer(store);
-        var activePort = server.Start(port);
+        var activePort = await server.StartAsync(port);
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
         var url = $"http://127.0.0.1:{activePort}/api/v1/equipment/current";
 
@@ -174,6 +174,15 @@ public sealed class EventContractTests
         Assert.That(group.Devices[0].IsSelected, Is.True);
         Assert.That(group.SelectedDeviceId, Is.EqualTo("saved-camera"));
         Assert.That(group.IsConnected, Is.Null);
+    }
+
+    [Test]
+    public void EquipmentCatalogHandlesMissingNinaViewModelProperty()
+    {
+        var group = EquipmentCatalogReader.ReadGroup(new object(), "CameraVM", null);
+
+        Assert.That(group.Devices, Is.Null);
+        Assert.That(group.SelectedDeviceId, Is.Null);
     }
 
     private sealed record TestEquipment(IDeviceChooserVM DeviceChooserVM)

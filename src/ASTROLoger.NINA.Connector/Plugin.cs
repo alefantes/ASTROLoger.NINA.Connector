@@ -21,13 +21,12 @@ public sealed class Plugin : PluginBase
     [Import]
     public SessionStatusCollector Sessions { get; set; } = null!;
 
-    public override Task Initialize()
+    public override async Task Initialize()
     {
         Settings.Initialize();
         ImageEvents.Initialize();
         Sessions.Initialize();
-        Server.Initialize(Settings);
-        return Task.CompletedTask;
+        await Server.InitializeAsync(Settings);
     }
 
     public override async Task Teardown()

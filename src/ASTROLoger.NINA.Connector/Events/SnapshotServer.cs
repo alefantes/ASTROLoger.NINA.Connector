@@ -1,6 +1,6 @@
 using ASTROLoger.NINA.Connector.Settings;
+using NINA.Core.Utility;
 using System.ComponentModel.Composition;
-using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -14,6 +14,10 @@ namespace ASTROLoger.NINA.Connector.Events;
 [PartCreationPolicy(CreationPolicy.Shared)]
 public sealed class SnapshotServer : IAsyncDisposable
 {
+    private const int MaxConcurrentClients = 4;
+    private const int MaxRequestLineBytes = 8192;
+    private const int MaxHeaderBytes = 16384;
+    private const int MaxHeaderLines = 32;
     private const string SessionPath = "/api/v1/session/current";
     private const string ImagePath = "/api/v1/image/latest";
     private const string EquipmentPath = "/api/v1/equipment/current";
@@ -28,23 +32,25 @@ public sealed class SnapshotServer : IAsyncDisposable
     private TcpListener? listener;
     private CancellationTokenSource? shutdown;
     private Task? server;
+    private int disposed;
 
     [ImportingConstructor]
     public SnapshotServer(SnapshotStore store) => this.store = store;
 
     public int? BoundPort => listener is null ? null : ((IPEndPoint)listener.LocalEndpoint).Port;
 
-    public void Initialize(PluginSettings settings)
+    public async Task InitializeAsync(PluginSettings settings)
     {
-        if (this.settings is not null) return;
-        this.settings = settings;
-        settings.EnabledChanged += OnEnabledChanged;
-        if (!settings.Enabled)
+        await lifecycle.WaitAsync();
+        try
         {
-            settings.SetServerInfo("Server is disabled.", "Enable the server to make snapshots available.");
-            return;
+            if (Volatile.Read(ref disposed) != 0 || this.settings is not null) return;
+            this.settings = settings;
+            settings.EnabledChanged += OnEnabledChanged;
+            if (settings.Enabled) StartConfigured(settings);
+            else settings.SetServerInfo("Server is disabled.", "Enable the server to make snapshots available.");
         }
-        StartConfigured(settings);
+        finally { lifecycle.Release(); }
     }
 
     private void StartConfigured(PluginSettings settings)
@@ -57,7 +63,7 @@ public sealed class SnapshotServer : IAsyncDisposable
 
         try
         {
-            var actualPort = Start(preferredPort);
+            var actualPort = StartCore(preferredPort);
             settings.PreferredPort = actualPort.ToString();
             settings.SetServerInfo(
                 BuildAddresses(actualPort, settings.AllowLanAccess),
@@ -67,7 +73,7 @@ public sealed class SnapshotServer : IAsyncDisposable
         }
         catch (SocketException ex)
         {
-            Trace.TraceError("ASTROLoger Connector could not start its server: {0}", ex.SocketErrorCode);
+            Logger.Error("ASTROLoger Connector could not start its server", ex);
             settings.SetServerInfo("Server is not running.", $"Could not bind a port: {ex.SocketErrorCode}.");
         }
     }
@@ -79,8 +85,9 @@ public sealed class SnapshotServer : IAsyncDisposable
             await lifecycle.WaitAsync();
             try
             {
+                if (Volatile.Read(ref disposed) != 0) return;
                 await StopCoreAsync();
-                if (settings is { } current)
+                if (Volatile.Read(ref disposed) == 0 && settings is { } current)
                 {
                     if (current.Enabled) StartConfigured(current);
                     else current.SetServerInfo("Server is disabled.", "Enable the server to make snapshots available.");
@@ -93,12 +100,24 @@ public sealed class SnapshotServer : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Trace.TraceError("ASTROLoger Connector could not switch its server: {0}", ex.GetType().Name);
-            settings?.SetServerInfo("Server is not running.", "Could not change the server state; try again.");
+            Logger.Error("ASTROLoger Connector could not switch its server", ex);
+            if (Volatile.Read(ref disposed) == 0)
+                settings?.SetServerInfo("Server is not running.", "Could not change the server state; try again.");
         }
     }
 
-    public int Start(int preferredPort)
+    public async Task<int> StartAsync(int preferredPort)
+    {
+        await lifecycle.WaitAsync();
+        try
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+            return StartCore(preferredPort);
+        }
+        finally { lifecycle.Release(); }
+    }
+
+    private int StartCore(int preferredPort)
     {
         if (preferredPort is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(preferredPort));
         if (BoundPort is { } runningPort) return runningPort;
@@ -178,20 +197,71 @@ public sealed class SnapshotServer : IAsyncDisposable
 
     private async Task ServeAsync(CancellationToken token)
     {
+        var capacity = new SemaphoreSlim(MaxConcurrentClients, MaxConcurrentClients);
+        var handlers = new HashSet<Task>();
         try
         {
             while (!token.IsCancellationRequested)
             {
-                using var client = await listener!.AcceptTcpClientAsync(token);
-                await HandleAsync(client, token);
+                await capacity.WaitAsync(token).ConfigureAwait(false);
+                TcpClient client;
+                try
+                {
+                    client = await listener!.AcceptTcpClientAsync(token).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (token.IsCancellationRequested &&
+                    ex is OperationCanceledException or ObjectDisposedException or SocketException)
+                {
+                    capacity.Release();
+                    break;
+                }
+                catch (ObjectDisposedException ex)
+                {
+                    capacity.Release();
+                    Logger.Error("ASTROLoger Connector listener was disposed unexpectedly", ex);
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    capacity.Release();
+                    Logger.Error("ASTROLoger Connector could not accept a client", ex);
+                    await Task.Delay(100, token).ConfigureAwait(false);
+                    continue;
+                }
+
+                var handler = HandleClientAsync(client, capacity, token);
+                lock (handlers) handlers.Add(handler);
+                _ = handler.ContinueWith(completed =>
+                {
+                    lock (handlers) handlers.Remove(completed);
+                }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (ObjectDisposedException) when (token.IsCancellationRequested) { }
-        catch (SocketException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            Trace.TraceError("ASTROLoger Connector server stopped: {0}", ex.GetType().Name);
+            Logger.Error("ASTROLoger Connector server stopped", ex);
+        }
+        finally
+        {
+            try
+            {
+                Task[] remaining;
+                lock (handlers) remaining = handlers.ToArray();
+                await Task.WhenAll(remaining).ConfigureAwait(false);
+            }
+            finally { capacity.Dispose(); }
+        }
+    }
+
+    private async Task HandleClientAsync(TcpClient client, SemaphoreSlim capacity, CancellationToken token)
+    {
+        using (client)
+        {
+            try { await HandleAsync(client, token); }
+            catch (Exception ex) when (token.IsCancellationRequested && ex is OperationCanceledException or IOException or SocketException) { }
+            catch (Exception ex) { Logger.Error("ASTROLoger Connector could not process a client", ex); }
+            finally { capacity.Release(); }
         }
     }
 
@@ -202,15 +272,49 @@ public sealed class SnapshotServer : IAsyncDisposable
         try
         {
             var stream = client.GetStream();
-            using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
-            var requestLine = await reader.ReadLineAsync(timeout.Token);
-            if (requestLine is null) return;
-            for (var lineCount = 0; lineCount < 32; lineCount++)
+            using var reader = new BufferedStream(stream, 1024);
+            var lineBuffer = new byte[MaxHeaderBytes];
+            var singleByte = new byte[1];
+            string? requestLine;
+            try { (requestLine, _) = await ReadLineAsync(reader, lineBuffer, singleByte, MaxRequestLineBytes, timeout.Token); }
+            catch (RequestTooLargeException)
             {
-                var line = await reader.ReadLineAsync(timeout.Token);
+                await WriteResponseAsync(stream, "414 URI Too Long", "{\"detail\":\"request_line_too_long\"}", timeout.Token);
+                return;
+            }
+            if (requestLine is null) return;
+
+            var remainingHeaderBytes = MaxHeaderBytes;
+            var completeHeaders = false;
+            for (var lineCount = 0; lineCount < MaxHeaderLines; lineCount++)
+            {
+                string? line;
+                int bytesRead;
+                try
+                {
+                    (line, bytesRead) = await ReadLineAsync(reader, lineBuffer, singleByte,
+                        remainingHeaderBytes, timeout.Token);
+                }
+                catch (RequestTooLargeException)
+                {
+                    await WriteResponseAsync(stream, "431 Request Header Fields Too Large",
+                        "{\"detail\":\"headers_too_large\"}", timeout.Token);
+                    return;
+                }
                 if (line is null) return;
-                if (line.Length == 0) break;
-                if (lineCount == 31) return;
+                remainingHeaderBytes -= bytesRead;
+                if (remainingHeaderBytes < 0) break;
+                if (line.Length == 0)
+                {
+                    completeHeaders = true;
+                    break;
+                }
+            }
+            if (!completeHeaders)
+            {
+                await WriteResponseAsync(stream, "431 Request Header Fields Too Large",
+                    "{\"detail\":\"headers_too_large\"}", timeout.Token);
+                return;
             }
 
             var parts = requestLine.Split(' ', 3);
@@ -231,16 +335,40 @@ public sealed class SnapshotServer : IAsyncDisposable
                 path != CameraPath && path != MountPath && path != FocuserPath ? "404 Not Found"
                 : payload is null ? "503 Service Unavailable" : "200 OK";
             var body = payload is null ? "{\"detail\":\"snapshot_not_ready\"}" : JsonSerializer.Serialize(payload);
-            var bodyBytes = Encoding.UTF8.GetBytes(body);
-            var headers = Encoding.ASCII.GetBytes(
-                $"HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {bodyBytes.Length}\r\nConnection: close\r\n\r\n");
-            await stream.WriteAsync(headers, timeout.Token);
-            await stream.WriteAsync(bodyBytes, timeout.Token);
+            await WriteResponseAsync(stream, status, body, timeout.Token);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested) { }
         catch (IOException) { }
         catch (SocketException) { }
     }
+
+    private static async Task<(string? Line, int BytesRead)> ReadLineAsync(BufferedStream stream,
+        byte[] lineBuffer, byte[] singleByte, int maxBytes, CancellationToken token)
+    {
+        var count = 0;
+        while (true)
+        {
+            if (await stream.ReadAsync(singleByte.AsMemory(), token) == 0) return (null, count);
+            if (singleByte[0] == (byte)'\n')
+            {
+                var length = count > 0 && lineBuffer[count - 1] == (byte)'\r' ? count - 1 : count;
+                return (Encoding.ASCII.GetString(lineBuffer, 0, length), count + 1);
+            }
+            if (count >= maxBytes) throw new RequestTooLargeException();
+            lineBuffer[count++] = singleByte[0];
+        }
+    }
+
+    private static async Task WriteResponseAsync(Stream stream, string status, string body, CancellationToken token)
+    {
+        var bodyBytes = Encoding.UTF8.GetBytes(body);
+        var headers = Encoding.ASCII.GetBytes(
+            $"HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {bodyBytes.Length}\r\nConnection: close\r\n\r\n");
+        await stream.WriteAsync(headers, token);
+        await stream.WriteAsync(bodyBytes, token);
+    }
+
+    private sealed class RequestTooLargeException : Exception;
 
     private SessionStatusPayload? SessionPayloadForCurrentAccess()
     {
@@ -300,17 +428,21 @@ public sealed class SnapshotServer : IAsyncDisposable
         if (shutdown is null) return;
         await shutdown.CancelAsync();
         listener?.Stop();
-        if (server is not null) await server;
-        shutdown.Dispose();
-        shutdown = null;
-        listener = null;
-        server = null;
+        try { if (server is not null) await server; }
+        finally
+        {
+            shutdown.Dispose();
+            shutdown = null;
+            listener = null;
+            server = null;
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         if (settings is { } current) current.EnabledChanged -= OnEnabledChanged;
-        settings = null;
         await StopAsync();
+        settings = null;
     }
 }

@@ -1,0 +1,117 @@
+using ASTROLoger.NINA.Connector.Events;
+using NUnit.Framework;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Text;
+
+namespace ASTROLoger.NINA.Connector.Tests;
+
+[TestFixture]
+public sealed class SnapshotServerHardeningTests
+{
+    [Test]
+    public async Task SlowClientDoesNotBlockAnotherRequest()
+    {
+        var store = new SnapshotStore();
+        store.UpdateSession(new SessionSnapshot(0, false, 0, false, false).ToPayload());
+        await using var server = new SnapshotServer(store);
+        var port = await server.StartAsync(AvailablePort());
+
+        using var slow = new TcpClient();
+        await slow.ConnectAsync(IPAddress.Loopback, port);
+        await slow.GetStream().WriteAsync(Encoding.ASCII.GetBytes(
+            "GET /api/v1/session/current HTTP/1.1\r\nHost: localhost\r\n"));
+        await Task.Delay(100);
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        using var response = await http.GetAsync($"http://127.0.0.1:{port}/api/v1/session/current");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task OversizedRequestLineAndHeadersAreRejectedWithoutStoppingServer()
+    {
+        var store = new SnapshotStore();
+        store.UpdateSession(new SessionSnapshot(0, false, 0, false, false).ToPayload());
+        await using var server = new SnapshotServer(store);
+        var port = await server.StartAsync(AvailablePort());
+
+        var longLine = await SendRawAsync(port, $"GET /{new string('x', 8200)} HTTP/1.1\r\n\r\n");
+        Assert.That(longLine, Does.StartWith("HTTP/1.1 414"));
+
+        var longHeader = await SendRawAsync(port,
+            $"GET /api/v1/session/current HTTP/1.1\r\nX-Test: {new string('x', 16400)}\r\n\r\n");
+        Assert.That(longHeader, Does.StartWith("HTTP/1.1 431"));
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        using var response = await http.GetAsync($"http://127.0.0.1:{port}/api/v1/session/current");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task FailedSerializationDoesNotStopOtherClients()
+    {
+        var store = new SnapshotStore();
+        var badSession = new ObjectSessionPayload(
+            "simple", false, "Bad target", "Bad target", double.NaN, 0,
+            null, null, null, null, null, null, [], null, 0, null, null);
+        store.UpdateSession(new SessionSnapshot(1, false, 0, false, false).ToPayload([badSession]));
+        await using var server = new SnapshotServer(store);
+        var port = await server.StartAsync(AvailablePort());
+        var url = $"http://127.0.0.1:{port}/api/v1/session/current";
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        try
+        {
+            using var failed = await http.GetAsync(url);
+            Assert.That(failed.IsSuccessStatusCode, Is.False);
+        }
+        catch (HttpRequestException) { }
+
+        store.UpdateSession(new SessionSnapshot(0, false, 0, false, false).ToPayload());
+        using var recovered = await http.GetAsync(url);
+        Assert.That(recovered.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
+    [Test]
+    public async Task ConcurrentStartAndStopLeaveNoListenerAndDisposalBlocksRestart()
+    {
+        var store = new SnapshotStore();
+        var server = new SnapshotServer(store);
+        var port = AvailablePort();
+        try
+        {
+            var changes = Enumerable.Range(0, 8).Select(index => Task.Run(async () =>
+            {
+                if (index % 2 == 0) await server.StartAsync(port);
+                else await server.StopAsync();
+            }));
+            await Task.WhenAll(changes);
+            await server.StopAsync();
+            Assert.That(server.BoundPort, Is.Null);
+
+            await server.DisposeAsync();
+            Assert.ThrowsAsync<ObjectDisposedException>(async () => await server.StartAsync(port));
+        }
+        finally { await server.DisposeAsync(); }
+    }
+
+    private static int AvailablePort()
+    {
+        using var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        return ((IPEndPoint)probe.LocalEndpoint).Port;
+    }
+
+    private static async Task<string> SendRawAsync(int port, string request)
+    {
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, port);
+        var stream = client.GetStream();
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(request));
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+        return await reader.ReadToEndAsync();
+    }
+}

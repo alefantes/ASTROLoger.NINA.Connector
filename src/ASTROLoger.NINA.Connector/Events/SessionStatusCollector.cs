@@ -1,4 +1,5 @@
 using ASTROLoger.NINA.Connector.Settings;
+using NINA.Core.Utility;
 using NINA.Core.Enum;
 using NINA.Equipment.Equipment;
 using NINA.Equipment.Interfaces.Mediator;
@@ -12,7 +13,6 @@ using NINA.Sequencer.SequenceItem.FilterWheel;
 using NINA.Sequencer.SequenceItem.Imaging;
 using NINA.ViewModel.Interfaces;
 using System.ComponentModel.Composition;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -120,7 +120,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Trace.TraceError("ASTROLoger Connector could not switch session polling: {0}", ex.GetType().Name);
+            Logger.Error("ASTROLoger Connector could not switch session polling", ex);
         }
     }
 
@@ -145,7 +145,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    Trace.TraceError("ASTROLoger Connector could not read sequence status: {0}", ex.GetType().Name);
+                    Logger.Error("ASTROLoger Connector could not read sequence status", ex);
                 }
 
                 await Task.Delay(TimeSpan.FromSeconds(2), token);
@@ -177,7 +177,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         try { return readInfo(); }
         catch (Exception ex)
         {
-            Trace.TraceError("ASTROLoger Connector could not read {0} status: {1}", equipmentName, ex.GetType().Name);
+            Logger.Error($"ASTROLoger Connector could not read {equipmentName} status", ex);
             return null;
         }
     }
@@ -195,7 +195,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Trace.TraceError("ASTROLoger Connector could not read configured filters: {0}", ex.GetType().Name);
+            Logger.Error("ASTROLoger Connector could not read configured filters", ex);
             return null;
         }
     }
@@ -384,7 +384,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         catch (OperationCanceledException) when (run.Token.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            Trace.TraceError("ASTROLoger Connector could not update sequence status: {0}", ex.GetType().Name);
+            Logger.Error("ASTROLoger Connector could not update sequence status", ex);
         }
     }
 

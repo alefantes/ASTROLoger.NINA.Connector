@@ -1,4 +1,5 @@
 using NINA.Core.Model;
+using NINA.Core.Utility;
 using NINA.Image.ImageData;
 using NINA.WPF.Base.Interfaces.Mediator;
 using System.ComponentModel.Composition;
@@ -30,19 +31,26 @@ public sealed class ImageEventCollector : IDisposable
 
     private void OnImageSaved(object? sender, ImageSavedEventArgs args)
     {
-        var metadata = args.MetaData;
-        var exposureStarted = metadata?.Image?.ExposureStart;
-        var payload = new SavedImagePayload(
-            SafeFileName(args.PathToImage),
-            EmptyToNull(metadata?.Target?.Name),
-            EmptyToNull(metadata?.Camera?.Name),
-            EmptyToNull(metadata?.Image?.ImageType),
-            EmptyToNull(args.Filter ?? metadata?.FilterWheel?.Filter),
-            FiniteOrNull(metadata?.Image?.ExposureTime),
-            exposureStarted is { } start && start != DateTime.MinValue ? new DateTimeOffset(start.ToUniversalTime()) : null,
-            metadata?.Image?.ExposureNumber >= 0 ? metadata.Image.ExposureNumber : null);
+        try
+        {
+            var metadata = args.MetaData;
+            var exposureStarted = metadata?.Image?.ExposureStart;
+            var payload = new SavedImagePayload(
+                SafeFileName(args.PathToImage),
+                EmptyToNull(metadata?.Target?.Name),
+                EmptyToNull(metadata?.Camera?.Name),
+                EmptyToNull(metadata?.Image?.ImageType),
+                EmptyToNull(args.Filter ?? metadata?.FilterWheel?.Filter),
+                FiniteOrNull(metadata?.Image?.ExposureTime),
+                exposureStarted is { } start && start != DateTime.MinValue ? new DateTimeOffset(start.ToUniversalTime()) : null,
+                metadata?.Image?.ExposureNumber >= 0 ? metadata.Image.ExposureNumber : null);
 
-        store.UpdateImage(payload);
+            store.UpdateImage(payload);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("ASTROLoger Connector could not read saved image metadata", ex);
+        }
     }
 
     private static string? SafeFileName(Uri? path) =>

@@ -1,24 +1,31 @@
+using NINA.Core.Utility;
 using NINA.Equipment.Equipment;
 using NINA.Equipment.Interfaces;
 using NINA.Equipment.Interfaces.ViewModel;
 using NINA.WPF.Base.Interfaces.ViewModel;
-using System.Diagnostics;
+using System.Reflection;
 using System.Windows;
 
 namespace ASTROLoger.NINA.Connector.Events;
 
 internal static class EquipmentCatalogReader
 {
+    private static readonly Dictionary<(Type Type, string Name), PropertyInfo?> properties = new();
+    private static readonly HashSet<string> reportedIssues = new();
+
     public static IEquipmentVM? GetEquipmentVM()
     {
         try
         {
             var mainWindowModel = Application.Current?.MainWindow?.DataContext;
-            return mainWindowModel?.GetType().GetProperty("EquipmentVM")?.GetValue(mainWindowModel) as IEquipmentVM;
+            var value = GetPropertyValue(mainWindowModel, "EquipmentVM");
+            if (value is null or IEquipmentVM) return value as IEquipmentVM;
+            LogOnce("equipment-root-type", "ASTROLoger Connector found an unexpected N.I.N.A. EquipmentVM type");
+            return null;
         }
         catch (Exception ex)
         {
-            Trace.TraceError("ASTROLoger Connector could not access N.I.N.A. equipment choices: {0}", ex.GetType().Name);
+            LogOnce("equipment-root-error", "ASTROLoger Connector could not access N.I.N.A. equipment choices", ex);
             return null;
         }
     }
@@ -31,8 +38,11 @@ internal static class EquipmentCatalogReader
         var connectedId = info?.Connected == true ? info.DeviceId : null;
         try
         {
-            var deviceModel = equipment?.GetType().GetProperty(viewModelProperty)?.GetValue(equipment);
-            var chooser = deviceModel?.GetType().GetProperty("DeviceChooserVM")?.GetValue(deviceModel) as IDeviceChooserVM;
+            var deviceModel = GetPropertyValue(equipment, viewModelProperty);
+            var chooserValue = GetPropertyValue(deviceModel, "DeviceChooserVM");
+            var chooser = chooserValue as IDeviceChooserVM;
+            if (chooserValue is not null && chooser is null)
+                LogOnce($"{viewModelProperty}-chooser-type", $"ASTROLoger Connector found an unexpected {viewModelProperty} chooser type");
             if (chooser is not null)
             {
                 var selected = chooser.SelectedDevice;
@@ -49,10 +59,41 @@ internal static class EquipmentCatalogReader
         }
         catch (Exception ex)
         {
-            Trace.TraceError("ASTROLoger Connector could not read {0} choices: {1}", viewModelProperty, ex.GetType().Name);
+            LogOnce($"{viewModelProperty}-error", $"ASTROLoger Connector could not read {viewModelProperty} choices", ex);
         }
 
         return new EquipmentDevicePayload(info?.Connected, filters, devices, selectedId, connectedId);
+    }
+
+    private static object? GetPropertyValue(object? source, string name)
+    {
+        if (source is null) return null;
+        var type = source.GetType();
+        PropertyInfo? property;
+        lock (properties)
+        {
+            if (!properties.TryGetValue((type, name), out property))
+            {
+                property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
+                properties[(type, name)] = property;
+            }
+        }
+        if (property is null)
+        {
+            LogOnce($"{type.FullName}.{name}", $"ASTROLoger Connector cannot find N.I.N.A. equipment property {type.FullName}.{name}");
+            return null;
+        }
+        return property.GetValue(source);
+    }
+
+    private static void LogOnce(string key, string message, Exception? error = null)
+    {
+        lock (reportedIssues)
+        {
+            if (!reportedIssues.Add(key)) return;
+        }
+        if (error is null) Logger.Warning(message);
+        else Logger.Error(message, error);
     }
 
     private static EquipmentCatalogDevicePayload ReadDevice(IDevice device, string? selectedId,
