@@ -62,6 +62,11 @@ public sealed class EventContractTests
         Assert.That((int)(await client.GetAsync($"http://127.0.0.1:{activePort}/wrong")).StatusCode,
             Is.EqualTo(404));
 
+        store.ClearLiveSnapshots();
+        Assert.That((int)(await client.GetAsync(url)).StatusCode, Is.EqualTo(503));
+        Assert.That((int)(await client.GetAsync(imageUrl)).StatusCode, Is.EqualTo(200));
+        store.UpdateSession(new SessionSnapshot(0, false, 0, false, false).ToPayload());
+
         await server.StopAsync();
         Assert.That(server.BoundPort, Is.Null);
         using (var probe = new TcpListener(IPAddress.Any, activePort))
@@ -137,6 +142,11 @@ public sealed class EventContractTests
         Assert.That(catalogJson.RootElement.GetProperty("camera").GetProperty("devices").GetArrayLength(), Is.EqualTo(2));
         Assert.That(catalogJson.RootElement.GetProperty("camera").GetProperty("selected_device_id").GetString(), Is.EqualTo("cam-2"));
         Assert.That(catalogJson.RootElement.GetProperty("mount").GetProperty("devices").GetArrayLength(), Is.EqualTo(1));
+
+        store.ClearLiveSnapshots();
+        Assert.That((await client.GetAsync(url)).StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+        Assert.That((await client.GetAsync($"http://127.0.0.1:{activePort}/api/v1/equipment")).StatusCode,
+            Is.EqualTo(HttpStatusCode.ServiceUnavailable));
 
         store.UpdateEquipment(new EquipmentSnapshotPayload(
             new EquipmentDevicePayload(false), new EquipmentDevicePayload(false), new EquipmentDevicePayload(null),

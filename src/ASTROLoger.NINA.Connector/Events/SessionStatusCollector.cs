@@ -1,3 +1,4 @@
+using ASTROLoger.NINA.Connector.Settings;
 using NINA.Core.Enum;
 using NINA.Equipment.Equipment;
 using NINA.Equipment.Interfaces.Mediator;
@@ -13,6 +14,7 @@ using NINA.ViewModel.Interfaces;
 using System.ComponentModel.Composition;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace ASTROLoger.NINA.Connector.Events;
 
@@ -34,12 +36,14 @@ public sealed class SessionStatusCollector : IAsyncDisposable
     private readonly ISwitchMediator switchMediator;
     private readonly ISafetyMonitorMediator safetyMonitorMediator;
     private readonly SnapshotStore store;
-    private readonly Dictionary<IDeepSkyObjectContainer, TargetTiming> timings =
-        new(ReferenceEqualityComparer.Instance);
-    private CancellationTokenSource? shutdown;
-    private Task? monitor;
+    private readonly PluginSettings settings;
+    private readonly SemaphoreSlim lifecycle = new(1, 1);
+    private readonly object subscriptionGate = new();
+    private PollingRun? activeRun;
+    private bool initialized;
+    private int enabled;
+    private int disposed;
     private bool subscribed;
-    private bool simpleRunning;
 
     [ImportingConstructor]
     public SessionStatusCollector(ISequenceMediator sequences, IProfileService profiles,
@@ -48,7 +52,7 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         IFocuserMediator focuserMediator, IRotatorMediator rotatorMediator,
         IGuiderMediator guiderMediator, IDomeMediator domeMediator,
         IFlatDeviceMediator flatDeviceMediator, ISwitchMediator switchMediator,
-        ISafetyMonitorMediator safetyMonitorMediator, SnapshotStore store)
+        ISafetyMonitorMediator safetyMonitorMediator, SnapshotStore store, PluginSettings settings)
     {
         this.sequences = sequences;
         this.profiles = profiles;
@@ -64,20 +68,68 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         this.switchMediator = switchMediator;
         this.safetyMonitorMediator = safetyMonitorMediator;
         this.store = store;
+        this.settings = settings;
     }
 
     public void Initialize()
     {
-        if (shutdown is not null) return;
-        shutdown = new CancellationTokenSource();
-        monitor = MonitorAsync(shutdown.Token);
-    }
-
-    private async Task MonitorAsync(CancellationToken token)
-    {
+        if (initialized || Volatile.Read(ref disposed) != 0) return;
+        initialized = true;
+        settings.EnabledChanged += OnEnabledChanged;
+        lifecycle.Wait();
         try
         {
-            while (!token.IsCancellationRequested)
+            if (Volatile.Read(ref disposed) != 0)
+            {
+                settings.EnabledChanged -= OnEnabledChanged;
+                return;
+            }
+            Volatile.Write(ref enabled, settings.Enabled ? 1 : 0);
+            if (Volatile.Read(ref enabled) != 0) StartPolling();
+            else store.ClearLiveSnapshots();
+        }
+        finally { lifecycle.Release(); }
+    }
+
+    private void StartPolling()
+    {
+        var run = new PollingRun();
+        Volatile.Write(ref activeRun, run);
+        run.Monitor = MonitorAsync(run);
+    }
+
+    private bool IsActive(PollingRun run) =>
+        Volatile.Read(ref disposed) == 0 && ReferenceEquals(Volatile.Read(ref activeRun), run) &&
+        !run.Token.IsCancellationRequested && Volatile.Read(ref enabled) != 0;
+
+    private async void OnEnabledChanged(object? sender, EventArgs args)
+    {
+        Volatile.Write(ref enabled, settings.Enabled ? 1 : 0);
+        store.ClearLiveSnapshots();
+        if (Volatile.Read(ref disposed) != 0) return;
+
+        try
+        {
+            await lifecycle.WaitAsync();
+            try
+            {
+                await StopPollingAsync();
+                if (Volatile.Read(ref disposed) == 0 && Volatile.Read(ref enabled) != 0) StartPolling();
+            }
+            finally { lifecycle.Release(); }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError("ASTROLoger Connector could not switch session polling: {0}", ex.GetType().Name);
+        }
+    }
+
+    private async Task MonitorAsync(PollingRun run)
+    {
+        var token = run.Token;
+        try
+        {
+            while (IsActive(run))
             {
                 try
                 {
@@ -85,9 +137,10 @@ public sealed class SessionStatusCollector : IAsyncDisposable
                     {
                         await dispatcher.InvokeAsync(() =>
                         {
-                            PublishEquipment();
-                            if (sequences.Initialized) PublishIfChanged();
-                        }).Task;
+                            if (!IsActive(run)) return;
+                            PublishEquipment(run);
+                            if (IsActive(run) && sequences.Initialized) PublishIfChanged(run);
+                        }, DispatcherPriority.Normal, token).Task;
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -101,10 +154,10 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
-    private void PublishEquipment()
+    private void PublishEquipment(PollingRun run)
     {
         var equipment = EquipmentCatalogReader.GetEquipmentVM();
-        store.UpdateEquipment(new EquipmentSnapshotPayload(
+        var snapshot = new EquipmentSnapshotPayload(
             EquipmentCatalogReader.ReadGroup(equipment, "CameraVM", ReadInfo("camera", cameraMediator.GetInfo)),
             EquipmentCatalogReader.ReadGroup(equipment, "TelescopeVM", ReadInfo("mount", telescopeMediator.GetInfo)),
             EquipmentCatalogReader.ReadGroup(equipment, "FocuserVM", ReadInfo("focuser", focuserMediator.GetInfo)),
@@ -115,7 +168,8 @@ public sealed class SessionStatusCollector : IAsyncDisposable
             EquipmentCatalogReader.ReadGroup(equipment, "FlatDeviceVM", ReadInfo("flat device", flatDeviceMediator.GetInfo)),
             EquipmentCatalogReader.ReadGroup(equipment, "WeatherDataVM", ReadInfo("weather", weather.GetInfo)),
             EquipmentCatalogReader.ReadGroup(equipment, "SwitchVM", ReadInfo("switch", switchMediator.GetInfo)),
-            EquipmentCatalogReader.ReadGroup(equipment, "SafetyMonitorVM", ReadInfo("safety monitor", safetyMonitorMediator.GetInfo))));
+            EquipmentCatalogReader.ReadGroup(equipment, "SafetyMonitorVM", ReadInfo("safety monitor", safetyMonitorMediator.GetInfo)));
+        if (IsActive(run)) store.UpdateEquipment(snapshot);
     }
 
     private static DeviceInfo? ReadInfo(string equipmentName, Func<DeviceInfo> readInfo)
@@ -146,18 +200,22 @@ public sealed class SessionStatusCollector : IAsyncDisposable
         }
     }
 
-    private void PublishIfChanged()
+    private void PublishIfChanged(PollingRun run)
     {
-        if (!subscribed)
+        lock (subscriptionGate)
         {
-            sequences.SequenceStarting += OnSequenceStarting;
-            sequences.SequenceFinished += OnSequenceFinished;
-            subscribed = true;
+            if (!IsActive(run)) return;
+            if (!subscribed)
+            {
+                sequences.SequenceStarting += OnSequenceStarting;
+                sequences.SequenceFinished += OnSequenceFinished;
+                subscribed = true;
+            }
         }
 
         var simpleTargets = sequences.GetAllTargetsInSimpleSequence();
         var advancedTargets = sequences.GetAllTargetsInAdvancedSequence();
-        var simpleIsRunning = simpleRunning || simpleTargets.Any(target => target.Status == SequenceEntityStatus.RUNNING);
+        var simpleIsRunning = run.SimpleRunning || simpleTargets.Any(target => target.Status == SequenceEntityStatus.RUNNING);
         var advancedRunning = sequences.IsAdvancedSequenceRunning();
         var snapshot = new SessionSnapshot(
             simpleTargets.Count,
@@ -168,21 +226,21 @@ public sealed class SessionStatusCollector : IAsyncDisposable
 
         var now = DateTimeOffset.UtcNow;
         var sessions = new List<ObjectSessionPayload>(simpleTargets.Count + advancedTargets.Count);
-        foreach (var target in simpleTargets) sessions.Add(ReadTarget(target, "simple", now));
-        foreach (var target in advancedTargets) sessions.Add(ReadTarget(target, "advanced", now));
+        foreach (var target in simpleTargets) sessions.Add(ReadTarget(run, target, "simple", now));
+        foreach (var target in advancedTargets) sessions.Add(ReadTarget(run, target, "advanced", now));
         var activeTargets = new HashSet<IDeepSkyObjectContainer>(simpleTargets, ReferenceEqualityComparer.Instance);
         activeTargets.UnionWith(advancedTargets);
-        foreach (var target in timings.Keys.Where(target => !activeTargets.Contains(target)).ToArray())
-            timings.Remove(target);
+        foreach (var target in run.Timings.Keys.Where(target => !activeTargets.Contains(target)).ToArray())
+            run.Timings.Remove(target);
 
         var payload = snapshot.ToPayload(sessions);
-        store.UpdateSession(payload);
+        if (IsActive(run)) store.UpdateSession(payload);
     }
 
-    private ObjectSessionPayload ReadTarget(IDeepSkyObjectContainer target, string sequenceType, DateTimeOffset now)
+    private ObjectSessionPayload ReadTarget(PollingRun run, IDeepSkyObjectContainer target, string sequenceType, DateTimeOffset now)
     {
-        if (!timings.TryGetValue(target, out var timing))
-            timings[target] = timing = new TargetTiming();
+        if (!run.Timings.TryGetValue(target, out var timing))
+            run.Timings[target] = timing = new TargetTiming();
 
         var running = target.Status == SequenceEntityStatus.RUNNING;
         if (running && !timing.WasRunning)
@@ -310,37 +368,77 @@ public sealed class SessionStatusCollector : IAsyncDisposable
 
     private async Task OnSequenceStateChanged(object sender, bool running)
     {
+        var run = Volatile.Read(ref activeRun);
+        if (run is null || !IsActive(run)) return;
+
         try
         {
             if (Application.Current?.Dispatcher is not { } dispatcher) return;
             await dispatcher.InvokeAsync(() =>
             {
-                if (sender is ISimpleSequenceVM) simpleRunning = running;
-                PublishIfChanged();
-            }).Task;
+                if (!IsActive(run)) return;
+                if (sender is ISimpleSequenceVM) run.SimpleRunning = running;
+                PublishIfChanged(run);
+            }, DispatcherPriority.Normal, run.Token).Task;
         }
+        catch (OperationCanceledException) when (run.Token.IsCancellationRequested) { }
         catch (Exception ex)
         {
             Trace.TraceError("ASTROLoger Connector could not update sequence status: {0}", ex.GetType().Name);
         }
     }
 
-    public async ValueTask DisposeAsync()
+    private async Task StopPollingAsync()
     {
-        if (shutdown is null) return;
-        await shutdown.CancelAsync();
-        if (monitor is not null)
+        var run = Interlocked.Exchange(ref activeRun, null);
+        if (run is null) return;
+
+        try
         {
-            try { await monitor; }
-            catch (OperationCanceledException) { }
+            await run.Cancellation.CancelAsync();
+            Unsubscribe();
+            try { await run.Monitor; }
+            catch (OperationCanceledException) when (run.Token.IsCancellationRequested) { }
         }
-        if (subscribed)
+        finally
         {
+            Unsubscribe();
+            store.ClearLiveSnapshots();
+            run.Cancellation.Dispose();
+        }
+    }
+
+    private void Unsubscribe()
+    {
+        lock (subscriptionGate)
+        {
+            if (!subscribed) return;
             sequences.SequenceStarting -= OnSequenceStarting;
             sequences.SequenceFinished -= OnSequenceFinished;
             subscribed = false;
         }
-        shutdown.Dispose();
-        shutdown = null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        Volatile.Write(ref enabled, 0);
+        settings.EnabledChanged -= OnEnabledChanged;
+        store.ClearLiveSnapshots();
+        await lifecycle.WaitAsync();
+        try { await StopPollingAsync(); }
+        finally { lifecycle.Release(); }
+    }
+
+    private sealed class PollingRun
+    {
+        public CancellationTokenSource Cancellation { get; } = new();
+        public CancellationToken Token { get; }
+        public Task Monitor { get; set; } = Task.CompletedTask;
+        public Dictionary<IDeepSkyObjectContainer, TargetTiming> Timings { get; } =
+            new(ReferenceEqualityComparer.Instance);
+        public bool SimpleRunning { get; set; }
+
+        public PollingRun() => Token = Cancellation.Token;
     }
 }

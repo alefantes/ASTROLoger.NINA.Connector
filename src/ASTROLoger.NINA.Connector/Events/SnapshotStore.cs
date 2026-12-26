@@ -18,4 +18,10 @@ public sealed class SnapshotStore
     public void UpdateSession(SessionStatusPayload payload) => Volatile.Write(ref latestSession, payload);
     public void UpdateImage(SavedImagePayload payload) => Volatile.Write(ref latestImage, payload);
     public void UpdateEquipment(EquipmentSnapshotPayload payload) => Volatile.Write(ref latestEquipment, payload);
+
+    public void ClearLiveSnapshots()
+    {
+        Volatile.Write(ref latestSession, null);
+        Volatile.Write(ref latestEquipment, null);
+    }
 }
