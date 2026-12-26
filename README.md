@@ -4,6 +4,8 @@ This independent N.I.N.A. 3.2 plugin serves the current session snapshot and the
 
 ## HTTP addresses
 
+The HTTP request line is limited to 8192 bytes, including its line terminator. Longer lines receive HTTP 414. Request headers are limited to 16384 bytes and 32 lines; larger headers receive HTTP 431.
+
 **Maximum simultaneous clients** is saved per N.I.N.A. profile. Choose a value from `1` to `10`; the default is `4`. It limits concurrent HTTP request handlers. Toggle the server off and on, or restart N.I.N.A., to apply a change. A value saved by an earlier build outside this range is corrected when the profile loads (`50` becomes `10`).
 
 The HTTP server is disabled by default. When enabled, it listens on `127.0.0.1` unless **Allow access from LAN** is selected; that option makes it listen on all network interfaces. The preferred port is `1889`. Binding is the availability check: if the preferred address and port are occupied, the plugin tries the next 100 ports, then lets the operating system assign a free port. It writes the port actually bound back to the N.I.N.A. profile and displays the usable URLs under **Options > Plugins > ASTROLoger Connector**. After changing the preferred port, toggle the server off and on or restart N.I.N.A.

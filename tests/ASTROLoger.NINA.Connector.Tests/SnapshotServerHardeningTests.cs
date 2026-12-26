@@ -75,6 +75,23 @@ public sealed class SnapshotServerHardeningTests
     }
 
     [Test]
+    public async Task RequestLineLimitCountsTheLineTerminator()
+    {
+        var store = new SnapshotStore();
+        store.UpdateSession(new SessionSnapshot(0, false, 0, false, false).ToPayload());
+        await using var server = new SnapshotServer(store);
+        var port = await server.StartAsync(AvailablePort());
+
+        const string prefix = "GET /api/v1/session/current?x=";
+        const string suffix = " HTTP/1.1\r\n";
+        var accepted = prefix + new string('x', 8192 - prefix.Length - suffix.Length) + suffix + "\r\n";
+        var rejected = prefix + new string('x', 8193 - prefix.Length - suffix.Length) + suffix + "\r\n";
+
+        Assert.That(await SendRawAsync(port, accepted), Does.StartWith("HTTP/1.1 200"));
+        Assert.That(await SendRawAsync(port, rejected), Does.StartWith("HTTP/1.1 414"));
+    }
+
+    [Test]
     public async Task FailedSerializationDoesNotStopOtherClients()
     {
         var store = new SnapshotStore();

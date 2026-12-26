@@ -374,12 +374,12 @@ public sealed class SnapshotServer : IAsyncDisposable
         while (true)
         {
             if (await stream.ReadAsync(singleByte.AsMemory(), token) == 0) return (null, count);
+            if (count >= maxBytes) throw new RequestTooLargeException();
             if (singleByte[0] == (byte)'\n')
             {
                 var length = count > 0 && lineBuffer[count - 1] == (byte)'\r' ? count - 1 : count;
                 return (Encoding.ASCII.GetString(lineBuffer, 0, length), count + 1);
             }
-            if (count >= maxBytes) throw new RequestTooLargeException();
             lineBuffer[count++] = singleByte[0];
         }
     }
