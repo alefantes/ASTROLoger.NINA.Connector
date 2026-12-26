@@ -1,0 +1,87 @@
+name: Publish connector release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build
+        required: true
+        default: connector-v1.0.0.0
+      expected_sha:
+        description: Full commit SHA approved for this tag
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Verify tagged source
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:EXPECTED_SHA -cnotmatch '^[0-9a-f]{40}$') { throw 'Expected SHA must be a full lowercase commit SHA.' }
+          $head = (git rev-parse HEAD).Trim()
+          $tagCommit = (git rev-parse "refs/tags/$env:RELEASE_TAG^{commit}").Trim()
+          if ($LASTEXITCODE -ne 0 -or $head -cne $tagCommit -or $head -cne $env:EXPECTED_SHA) { throw 'Tag, checkout and approved commit do not match.' }
+          if (git status --porcelain) { throw 'Release checkout is dirty.' }
+          [xml]$props = Get-Content Plugin.props
+          $version = [string]$props.Project.PropertyGroup.Version.'#text'
+          if (-not $version) { $version = [string]$props.Project.PropertyGroup.Version }
+          if ($env:RELEASE_TAG -cne "connector-v$version") { throw "Tag does not match Plugin.props version $version." }
+          "SOURCE_SHA=$head" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PLUGIN_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Restore, build and test
+        shell: pwsh
+        run: |
+          dotnet restore ASTROLoger.NINA.Connector.sln
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build ASTROLoger.NINA.Connector.sln -c Release --no-restore -p:SourceRevisionId=$env:SOURCE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test ASTROLoger.NINA.Connector.sln -c Release --no-build --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify DLL and generate manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dll = 'src/ASTROLoger.NINA.Connector/bin/Release/net8.0-windows/ASTROLoger.NINA.Connector.dll'
+          $productVersion = (Get-Item $dll).VersionInfo.ProductVersion
+          $expectedVersion = "$env:PLUGIN_VERSION+$env:SOURCE_SHA"
+          if ($productVersion -cne $expectedVersion) { throw "DLL ProductVersion '$productVersion' does not match '$expectedVersion'." }
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Copy-Item $dll dist/ASTROLoger.NINA.Connector.dll
+          $hash = (Get-FileHash dist/ASTROLoger.NINA.Connector.dll -Algorithm SHA256).Hash
+          $manifest = Get-Content release/manifest.template.json -Raw | ConvertFrom-Json
+          $manifest.Installer.Checksum = $hash
+          $manifest | ConvertTo-Json -Depth 20 | Set-Content dist/manifest.json -Encoding utf8
+          $notes = (Get-Content release/RELEASE_NOTES.md -Raw).TrimEnd()
+          @($notes, '', "Source commit: $env:SOURCE_SHA", "DLL SHA-256: $hash") -join "`n" | Set-Content dist/RELEASE_NOTES.md -Encoding utf8
+          "Release DLL: $productVersion; SHA-256: $hash"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: connector-release-${{ inputs.expected_sha }}
+          path: dist/
+      - name: Replace release asset and notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Create the GitHub release before running this workflow.' }
+          gh release upload $env:RELEASE_TAG dist/ASTROLoger.NINA.Connector.dll --clobber --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $env:RELEASE_TAG --notes-file dist/RELEASE_NOTES.md --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

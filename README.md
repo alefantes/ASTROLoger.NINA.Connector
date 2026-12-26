@@ -2,6 +2,8 @@
 
 This independent N.I.N.A. 3.2 plugin serves the current session snapshot and the latest saved image metadata over HTTP. ASTROLoger can request the data when needed. The plugin does not use Advanced API and does not send events to ASTROLoger.
 
+Download the ASTROLoger application from [ASTROLoger releases](https://github.com/alefantes/ASTROLoger_Releases/releases).
+
 ## HTTP addresses
 
 The HTTP request line is limited to 8192 bytes, including its line terminator. Longer lines receive HTTP 414. Request headers are limited to 16384 bytes and 32 lines; larger headers receive HTTP 431.
